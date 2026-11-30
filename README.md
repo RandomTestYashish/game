@@ -91,7 +91,12 @@ Each court's music builds with the court: it starts mellow (the high end muffled
 
 ## Landing page
 
-`landing/` is a one-page website for the game: the hero with a small self-playing court, the highlights (no download, desktop and mobile, free), gameplay, superpowers, themes, multiplayer, the live leaderboard, the creator, an FAQ and a call to play. Every Play button goes to the game (`../`). The leaderboard is the game's own online board: the page imports `fetchTopScores` from `js/remote.js`, so it reads the same Supabase table with the same settings (`js/config.js`) and shows the top 10. It only reads, and it never submits a score. Served from GitHub Pages it is at `/game/landing/`.
+`landing/` is a one-page website for the game, in the game's own UI: the hero with a small live court, the highlights (no download, desktop and mobile, free), gameplay, superpowers, themes, multiplayer, the live leaderboard, the creator, an FAQ and a call to play. Every Play button goes to the game (`../`). Served from GitHub Pages it is at `/game/landing/`.
+
+- **The pictures are drawn by the game.** `landing/landing.js` imports `js/scene.js` and `js/gfx.js`: the hero is the game's landing scene (a random country, the brick pyramid, the ball, the "THE COURT" title), and the bricks, tool icons and theme pictures come from the same painters as in play. Change the game's art and the page follows.
+- **The type is the game's.** Headings use the game's pixel serif (`serif()` in `js/gfx.js`). All other text uses `landing/court-pixel.woff`, a web font built from the game's 5x7 bitmap font: after changing `FONT` in `js/gfx.js`, run `python3 scripts/make_pixel_font.py` (needs `pip install fonttools`). Sizes are multiples of 10px so every pixel stays sharp.
+- **The frames are the game's.** Panels, the cream board, the yellow pill and the two big cards copy the shapes in `js/ui.js`, measured in game pixels (`--u` in `landing/landing.css`).
+- **The leaderboard is the game's online board.** The page imports `fetchTopScores` from `js/remote.js`, so it reads the same Supabase table with the same settings (`js/config.js`) and shows the top 10. It only reads, and it never submits a score.
 
 ## Architecture
 

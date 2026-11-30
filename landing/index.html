@@ -10,397 +10,254 @@
     <meta property="og:description" content="A free pixel-art block-breaker on a tennis court at dusk. Desktop and mobile." />
     <title>The Court</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230c1f16'/%3E%3Ccircle cx='8' cy='8' r='5' fill='%23d8f04a'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Inter:wght@400;500;600&family=Silkscreen&display=swap" rel="stylesheet" />
+    <link rel="preload" href="court-pixel.woff" as="font" type="font/woff" crossorigin />
     <link rel="stylesheet" href="landing.css" />
   </head>
   <body>
-    <!-- Nav -->
+    <!-- Nav: a dark game bar -->
     <header class="nav">
       <a class="brand" href="#top" aria-label="The Court, back to top">
-        <span class="ball" aria-hidden="true"></span>
-        <span>The Court</span>
+        <i class="px-ball" aria-hidden="true"></i>
+        <span>THE COURT</span>
       </a>
       <nav class="nav-links" aria-label="Sections">
-        <a href="#gameplay">Gameplay</a>
-        <a href="#powers">Superpowers</a>
-        <a href="#themes">Themes</a>
-        <a href="#multiplayer">Multiplayer</a>
-        <a href="#leaderboard">Leaderboard</a>
+        <a href="#gameplay">GAMEPLAY</a>
+        <a href="#powers">POWERS</a>
+        <a href="#themes">THEMES</a>
+        <a href="#multiplayer">MULTIPLAYER</a>
+        <a href="#leaderboard">SCORES</a>
       </nav>
-      <a class="btn btn-ball btn-sm" href="../">Play now</a>
+      <a class="btn btn-yellow btn-sm" href="../">PLAY ▸</a>
     </header>
 
     <main id="top">
-      <!-- Hero -->
+      <!-- Hero: the game's own landing scene, drawn by the game's code -->
       <section class="hero">
-        <div class="hero-sky" aria-hidden="true"></div>
-        <p class="pill">
-          <span class="dot" aria-hidden="true"></span>
-          Free · No download · Desktop &amp; mobile
-        </p>
-        <h1>
-          Serve. Smash.<br />
-          <em>Clear the court.</em>
-        </h1>
-        <p class="lede">
-          The Court is a pixel-art block-breaker set on a garden tennis court at dusk. There are 120 courts, six superpowers,
-          a live leaderboard, and matches against your friends. It runs in your browser, so you can start in a second.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-ball btn-lg" href="../">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg>
-            Play now. It's free
-          </a>
-          <a class="btn btn-ghost btn-lg" href="#leaderboard">See the leaderboard</a>
-        </div>
-        <ul class="hero-facts" aria-label="Highlights">
-          <li><strong>0 MB</strong> to install</li>
-          <li><strong>120</strong> courts</li>
-          <li><strong>6</strong> superpowers</li>
-          <li><strong>4</strong> countries</li>
-        </ul>
-
-        <figure class="device" aria-label="A preview of The Court in play">
-          <div class="device-bar" aria-hidden="true">
-            <span></span><span></span><span></span>
-            <p>randomtestyashish.github.io/game</p>
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <h1 class="sr-only">The Court</h1>
+        <div class="hero-ui">
+          <p class="hero-tag">A PIXEL-ART BLOCK-BREAKER ON A TENNIS COURT AT DUSK</p>
+          <div class="hero-cards">
+            <a class="card card-gold" href="../">
+              <span class="card-art" data-art="ball" aria-hidden="true"></span>
+              <span class="card-div" aria-hidden="true"></span>
+              <span class="card-text"><b>THE RALLY</b><small>PLAY NOW • FREE</small></span>
+              <span class="card-arrow" aria-hidden="true"></span>
+            </a>
+            <a class="card card-dark" href="../">
+              <span class="card-art" data-art="people" aria-hidden="true"></span>
+              <span class="card-div" aria-hidden="true"></span>
+              <span class="card-text"><b>MULTIPLAYER</b><small>SHARE A LINK • SYNCED</small></span>
+              <span class="card-arrow" aria-hidden="true"></span>
+            </a>
           </div>
-          <canvas id="demo" width="320" height="200" role="img" aria-label="Animated preview: a ball breaks bricks on a tennis court"></canvas>
-          <figcaption class="device-hud" aria-hidden="true">
-            <span>COURT 07</span><span id="demo-score">SCORE 0000</span><span>♥ ♥ ♥</span>
-          </figcaption>
-        </figure>
+          <ul class="chips" aria-label="Highlights">
+            <li class="chip"><span data-icon="check" aria-hidden="true"></span>NO DOWNLOAD</li>
+            <li class="chip"><span data-icon="star" aria-hidden="true"></span>DESKTOP &amp; MOBILE</li>
+            <li class="chip"><span data-icon="heart" aria-hidden="true"></span>FREE</li>
+          </ul>
+        </div>
+        <a class="signature" href="#creator" aria-label="Crafted by Yashish">
+          <span>CRAFTED BY</span>
+          <b>YASHISH</b>
+        </a>
       </section>
 
       <!-- Highlights -->
-      <section class="highlights" aria-label="Why The Court">
-        <article class="hl">
-          <div class="hl-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" /><path class="strike" d="M4 4l16 16" /></svg>
-          </div>
-          <h3>No download. Just play.</h3>
-          <p>Open the link and you're on court. There's nothing to install, no app store and no sign-up.</p>
-        </article>
-        <article class="hl">
-          <div class="hl-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="14" height="10" rx="1.5" /><path d="M6 18h7" /><rect x="15.5" y="9" width="6" height="11" rx="1.5" /></svg>
-          </div>
-          <h3>Desktop &amp; mobile</h3>
-          <p>Use the mouse or keyboard on a computer, or drag with your thumb on a phone. Your progress saves on your device.</p>
-        </article>
-        <article class="hl">
-          <div class="hl-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5c.8 1.2 2 2 3.5 2s2.7-.8 3.5-2M9 9.5h.01M15 9.5h.01" /></svg>
-          </div>
-          <h3>Free, forever</h3>
-          <p>No ads, no paywall and no coins to buy. All 120 courts and every superpower are free.</p>
-        </article>
-      </section>
-
-      <!-- Marquee -->
-      <div class="marquee" aria-hidden="true">
-        <div class="marquee-track">
-          <span>Sakura Court</span><i></i><span>City Lights</span><i></i><span>Classic Garden</span><i></i><span>Jaipur Royal Court</span><i></i><span>Black Court</span><i></i><span>Power Rush</span><i></i>
-          <span>Sakura Court</span><i></i><span>City Lights</span><i></i><span>Classic Garden</span><i></i><span>Jaipur Royal Court</span><i></i><span>Black Court</span><i></i><span>Power Rush</span><i></i>
+      <section class="section" aria-labelledby="h-why">
+        <h2 id="h-why" class="px-serif" data-lines="NO DOWNLOAD.|JUST PLAY.">No download. Just play.</h2>
+        <div class="grid grid-3">
+          <article class="panel">
+            <span class="badge" data-icon="check" aria-hidden="true"></span>
+            <h3>NO DOWNLOAD</h3>
+            <p>Open the link and you're on court. No install, no app store, no sign-up.</p>
+          </article>
+          <article class="panel">
+            <span class="badge" data-icon="star" aria-hidden="true"></span>
+            <h3>DESKTOP &amp; MOBILE</h3>
+            <p>Mouse or keys on a computer. Drag with your thumb on a phone. Progress saves on your device.</p>
+          </article>
+          <article class="panel">
+            <span class="badge" data-icon="heart" aria-hidden="true"></span>
+            <h3>FREE</h3>
+            <p>No ads, no paywall, no coins. All 120 courts and every power are free.</p>
+          </article>
         </div>
-      </div>
+      </section>
 
       <!-- Gameplay -->
       <section id="gameplay" class="section">
-        <header class="section-head">
-          <p class="eyebrow">Gameplay</p>
-          <h2>Easy to learn.<br /><em>Hard to clear 120 courts.</em></h2>
-          <p>Move your racket, serve the ball and break every brick. Each court is faster than the last.</p>
-        </header>
-
-        <div class="steps">
-          <article class="step">
-            <span class="step-n">01</span>
-            <h3>Serve</h3>
-            <p>Click, tap or press Space. The ball speeds up 3% each time it hits your racket.</p>
+        <p class="eyebrow">GAMEPLAY</p>
+        <h2 class="px-serif" data-lines="EASY TO LEARN.|HARD TO CLEAR 120 COURTS.">Easy to learn. Hard to clear 120 courts.</h2>
+        <div class="grid grid-3">
+          <article class="panel">
+            <span class="num">01</span>
+            <h3>SERVE</h3>
+            <p>Click, tap or press Space. The ball speeds up 3% on every racket hit.</p>
           </article>
-          <article class="step">
-            <span class="step-n">02</span>
-            <h3>Break</h3>
-            <p>Clear every brick to win the court. Break several between racket hits to build a combo up to ×3.</p>
+          <article class="panel">
+            <span class="num">02</span>
+            <h3>BREAK</h3>
+            <p>Clear every brick to win the court. Break several between hits for a combo up to ×3.</p>
           </article>
-          <article class="step">
-            <span class="step-n">03</span>
-            <h3>Survive</h3>
-            <p>Three lives for the whole run, and a lost ball never comes back. Every ball you keep is worth 100 at the end.</p>
+          <article class="panel">
+            <span class="num">03</span>
+            <h3>SURVIVE</h3>
+            <p>Three lives for the whole run. A lost ball never comes back. Each ball left is worth 100.</p>
           </article>
         </div>
 
-        <div class="bricks">
-          <div class="brick-card">
-            <span class="brick b-terra" aria-hidden="true"></span>
-            <div><h4>Terracotta</h4><p>1 hit · 10 pts</p></div>
-          </div>
-          <div class="brick-card">
-            <span class="brick b-lime" aria-hidden="true"></span>
-            <div><h4>Limestone</h4><p>1 hit · 15 pts</p></div>
-          </div>
-          <div class="brick-card">
-            <span class="brick b-hedge" aria-hidden="true"></span>
-            <div><h4>Hedge</h4><p>2 hits · 30 pts</p></div>
-          </div>
-          <div class="brick-card">
-            <span class="brick b-slate" aria-hidden="true"></span>
-            <div><h4>Slate</h4><p>3 hits · 50 pts</p></div>
-          </div>
+        <div class="grid grid-4 bricks">
+          <div class="panel brick"><canvas data-brick="T" aria-hidden="true"></canvas><div><h3>TERRACOTTA</h3><p>1 HIT · 10 PTS</p></div></div>
+          <div class="panel brick"><canvas data-brick="L" aria-hidden="true"></canvas><div><h3>LIMESTONE</h3><p>1 HIT · 15 PTS</p></div></div>
+          <div class="panel brick"><canvas data-brick="H" aria-hidden="true"></canvas><div><h3>HEDGE</h3><p>2 HITS · 30 PTS</p></div></div>
+          <div class="panel brick"><canvas data-brick="S" aria-hidden="true"></canvas><div><h3>SLATE</h3><p>3 HITS · 50 PTS</p></div></div>
         </div>
 
-        <div class="controls">
-          <div class="ctrl">
-            <h4>Desktop</h4>
-            <p><kbd>←</kbd> <kbd>→</kbd> or the mouse to move · <kbd>Space</kbd> to serve · <kbd>P</kbd> to pause</p>
+        <div class="grid grid-2">
+          <div class="panel panel-cream">
+            <h3>DESKTOP</h3>
+            <p><kbd>←</kbd> <kbd>→</kbd> or mouse to move · <kbd>SPACE</kbd> serve · <kbd>P</kbd> pause · <kbd>M</kbd> mute</p>
           </div>
-          <div class="ctrl">
-            <h4>Mobile</h4>
-            <p>Drag anywhere to move · Tap to serve · Vibration on hits</p>
+          <div class="panel panel-cream">
+            <h3>MOBILE</h3>
+            <p>Drag anywhere to move · tap to serve · your phone buzzes on every hit</p>
           </div>
         </div>
       </section>
 
       <!-- Superpowers -->
       <section id="powers" class="section">
-        <header class="section-head">
-          <p class="eyebrow">Superpowers</p>
-          <h2>Catch a tool.<br /><em>Turn the rally around.</em></h2>
-          <p>Broken bricks sometimes drop a tool. Catch it with your racket to use its power.</p>
-        </header>
-
-        <div class="powers">
-          <article class="power" style="--c: #8fd8ff">
-            <div class="power-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" /></svg>
-            </div>
-            <h3>Shield</h3>
-            <p>A barrier behind your racket saves one ball.</p>
-            <span class="tag">Saves 1 ball</span>
-          </article>
-          <article class="power" style="--c: #d8f04a">
-            <div class="power-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3" /><circle cx="6" cy="16.5" r="3" /><circle cx="18" cy="16.5" r="3" /></svg>
-            </div>
-            <h3>Multiball</h3>
-            <p>Every ball in play splits into three.</p>
-            <span class="tag">×3 balls</span>
-          </article>
-          <article class="power" style="--c: #ff8a5c">
-            <div class="power-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
-            </div>
-            <h3>Smash</h3>
-            <p>The ball goes straight through every brick.</p>
-            <span class="tag">7 seconds</span>
-          </article>
-          <article class="power" style="--c: #bfe8ff">
-            <div class="power-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2" /></svg>
-            </div>
-            <h3>Freeze</h3>
-            <p>Bricks stop sliding and break in one hit.</p>
-            <span class="tag">8 seconds</span>
-          </article>
-          <article class="power" style="--c: #f5e663">
-            <div class="power-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4" /></svg>
-            </div>
-            <h3>Expand</h3>
-            <p>A wider racket that's much harder to miss with.</p>
-            <span class="tag">14 seconds</span>
-          </article>
-          <article class="power" style="--c: #c9a6ff">
-            <div class="power-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5" /><path d="M7 18h10M9 21.5h6" /></svg>
-            </div>
-            <h3>Low Gravity</h3>
-            <p>Balls and tools float down slowly.</p>
-            <span class="tag">10 seconds</span>
-          </article>
+        <p class="eyebrow">SUPERPOWERS</p>
+        <h2 class="px-serif" data-lines="CATCH A TOOL.|TURN THE RALLY AROUND.">Catch a tool. Turn the rally around.</h2>
+        <p class="intro">Broken bricks sometimes drop a tool. Catch it with your racket.</p>
+        <div class="grid grid-3">
+          <article class="panel power" style="--c: #bfe8ff"><span class="badge" data-icon="shield" aria-hidden="true"></span><h3>SHIELD</h3><p>A barrier behind your racket saves one ball.</p><span class="tag">SAVES 1 BALL</span></article>
+          <article class="panel power" style="--c: #d8f04a"><span class="badge" data-icon="multiball" aria-hidden="true"></span><h3>MULTIBALL</h3><p>Every ball in play splits into three.</p><span class="tag">×3 BALLS</span></article>
+          <article class="panel power" style="--c: #ffb347"><span class="badge" data-icon="smash" aria-hidden="true"></span><h3>SMASH</h3><p>The ball tears straight through every brick.</p><span class="tag">7 SECONDS</span></article>
+          <article class="panel power" style="--c: #bfe8ff"><span class="badge" data-icon="freeze" aria-hidden="true"></span><h3>FREEZE</h3><p>Bricks stop sliding and break in one hit.</p><span class="tag">8 SECONDS</span></article>
+          <article class="panel power" style="--c: #f5e663"><span class="badge" data-icon="expand" aria-hidden="true"></span><h3>EXPAND</h3><p>A wider racket, much harder to miss with.</p><span class="tag">14 SECONDS</span></article>
+          <article class="panel power" style="--c: #d9b8ff"><span class="badge" data-icon="lowgrav" aria-hidden="true"></span><h3>LOW GRAVITY</h3><p>Balls and tools float down slowly.</p><span class="tag">10 SECONDS</span></article>
         </div>
       </section>
 
       <!-- Themes -->
       <section id="themes" class="section">
-        <header class="section-head">
-          <p class="eyebrow">Themes</p>
-          <h2>Four countries.<br /><em>One court at dusk.</em></h2>
-          <p>Every court is set in one of four countries, and every third court is a Black Court. You can keep the rotation or pick your favourite from the pause menu.</p>
-        </header>
-
-        <div class="themes">
-          <article class="theme t-japan">
-            <div class="theme-art" aria-hidden="true"><span class="sun"></span><span class="hill"></span><span class="court"></span></div>
-            <div class="theme-body">
-              <p class="theme-country">Japan</p>
-              <h3>Sakura Court</h3>
-              <p>Mount Fuji, a pagoda, a torii gate and falling cherry blossom.</p>
-            </div>
-          </article>
-          <article class="theme t-ny">
-            <div class="theme-art" aria-hidden="true"><span class="sun"></span><span class="hill"></span><span class="court"></span></div>
-            <div class="theme-body">
-              <p class="theme-country">New York</p>
-              <h3>City Lights</h3>
-              <p>Skyscrapers with lit windows, a suspension bridge and a statue.</p>
-            </div>
-          </article>
-          <article class="theme t-london">
-            <div class="theme-art" aria-hidden="true"><span class="sun"></span><span class="hill"></span><span class="court"></span></div>
-            <div class="theme-body">
-              <p class="theme-country">London</p>
-              <h3>Classic Garden</h3>
-              <p>A clock tower, a long Gothic hall and old garden trees.</p>
-            </div>
-          </article>
-          <article class="theme t-india">
-            <div class="theme-art" aria-hidden="true"><span class="sun"></span><span class="hill"></span><span class="court"></span></div>
-            <div class="theme-body">
-              <p class="theme-country">India</p>
-              <h3>Jaipur Royal Court</h3>
-              <p>A sandstone palace with domes and arches, and a hill fort.</p>
-            </div>
-          </article>
+        <p class="eyebrow">THEMES</p>
+        <h2 class="px-serif" data-lines="FOUR COUNTRIES.|ONE COURT AT DUSK.">Four countries. One court at dusk.</h2>
+        <p class="intro">Every court is set in a country, and every third one is a Black Court. Keep the rotation or pick a favourite from Pause.</p>
+        <div class="grid grid-4">
+          <article class="panel theme"><canvas data-theme="japan" aria-hidden="true"></canvas><p class="country" style="--a: #f5a6c8">JAPAN</p><h3>SAKURA COURT</h3><p>Mount Fuji, a pagoda and falling cherry blossom.</p></article>
+          <article class="panel theme"><canvas data-theme="newyork" aria-hidden="true"></canvas><p class="country" style="--a: #ff9b4a">NEW YORK</p><h3>CITY LIGHTS</h3><p>Lit skyscrapers, a bridge and a statue.</p></article>
+          <article class="panel theme"><canvas data-theme="london" aria-hidden="true"></canvas><p class="country" style="--a: #d77c63">LONDON</p><h3>CLASSIC GARDEN</h3><p>A clock tower, a Gothic hall and old trees.</p></article>
+          <article class="panel theme"><canvas data-theme="india" aria-hidden="true"></canvas><p class="country" style="--a: #ffad5c">INDIA</p><h3>JAIPUR ROYAL COURT</h3><p>A sandstone palace and a hill fort.</p></article>
         </div>
-
-        <article class="black-court">
+        <article class="panel black-court">
           <div>
-            <p class="eyebrow">Every third court</p>
-            <h3>The Black Court</h3>
-            <p>The surface turns near-black, the lines glow in the country's colour, and the music switches to a boss track. The crowd gets loud.</p>
+            <p class="eyebrow">EVERY THIRD COURT</p>
+            <h3 class="big">THE BLACK COURT</h3>
+            <p>The surface turns near-black, the lines glow in the country's colour and the boss music kicks in.</p>
           </div>
-          <div class="bc-art" aria-hidden="true"><span></span><span></span><span></span></div>
+          <canvas data-theme="japan" data-black aria-hidden="true"></canvas>
         </article>
       </section>
 
       <!-- Multiplayer -->
       <section id="multiplayer" class="section">
+        <p class="eyebrow">MULTIPLAYER</p>
+        <h2 class="px-serif" data-lines="SHARE A LINK.|PLAY IN SYNC.">Share a link. Play in sync.</h2>
         <div class="split">
-          <div>
-            <p class="eyebrow">Multiplayer</p>
-            <h2>Share a link.<br /><em>Play in sync.</em></h2>
-            <p class="split-lede">Challenge a friend anywhere. You don't need an account and they don't need an app: send the link and you both start together.</p>
-            <ol class="flow">
-              <li><span>1</span><div><h4>Share the invite</h4><p>Tap Multiplayer, enter your name and send the link by any chat app.</p></div></li>
-              <li><span>2</span><div><h4>Both ready up</h4><p>Your friend opens the link, enters a name, and the server starts one countdown for both of you.</p></div></li>
-              <li><span>3</span><div><h4>Synced rally</h4><p>Same courts, same start and three lives each. Watch your opponent's score live as you play.</p></div></li>
-              <li><span>4</span><div><h4>A verified winner</h4><p>The server checks every score brick by brick, so the result is fair. Then share it or ask for a rematch.</p></div></li>
-            </ol>
-            <a class="btn btn-ball" href="../">Start a match</a>
-          </div>
+          <ol class="flow">
+            <li class="panel"><span class="num">1</span><div><h3>SHARE THE INVITE</h3><p>Tap Multiplayer, enter a name and send the link in any chat.</p></div></li>
+            <li class="panel"><span class="num">2</span><div><h3>BOTH READY UP</h3><p>Your friend opens it and the server starts one countdown for you both.</p></div></li>
+            <li class="panel"><span class="num">3</span><div><h3>SYNCED RALLY</h3><p>Same courts, same start, 3 lives each. See their score live.</p></div></li>
+            <li class="panel"><span class="num">4</span><div><h3>A FAIR WINNER</h3><p>The server checks every score brick by brick. Then: rematch!</p></div></li>
+          </ol>
 
-          <div class="versus" aria-label="Example match card">
-            <div class="vs-head"><span class="live"><i></i> Live match</span><span>Court 4</span></div>
+          <div class="panel versus" aria-label="Example match">
+            <div class="vs-head"><span class="live"><i></i>LIVE MATCH</span><span>COURT 4</span></div>
             <div class="vs-row">
-              <div class="vs-player"><span class="avatar a1">Y</span><div><h4>YASHISH</h4><p>♥ ♥ ♥</p></div></div>
-              <strong class="vs-score" data-count="4820">4,820</strong>
+              <div class="vs-player"><span class="avatar a1">Y</span><div><b>YASHISH</b><span class="hearts">♥ ♥ ♥</span></div></div>
+              <strong class="vs-score">4820</strong>
             </div>
             <div class="vs-bar"><span style="--w: 58%"></span></div>
             <div class="vs-row">
-              <div class="vs-player"><span class="avatar a2">R</span><div><h4>RIVAL</h4><p>♥ ♥ <span class="lost">♥</span></p></div></div>
-              <strong class="vs-score">3,510</strong>
+              <div class="vs-player"><span class="avatar a2">R</span><div><b>RIVAL</b><span class="hearts">♥ ♥ <span class="lost">♥</span></span></div></div>
+              <strong class="vs-score">3510</strong>
             </div>
-            <div class="vs-foot">
-              <span class="link-chip">…/game/?join=••••••</span>
-              <span class="synced">⟳ synced</span>
-            </div>
+            <div class="vs-foot"><span>…/GAME/?JOIN=••••</span><span class="synced">SYNCED</span></div>
+            <a class="btn btn-yellow" href="../">START A MATCH ▸</a>
           </div>
         </div>
       </section>
 
       <!-- Leaderboard -->
       <section id="leaderboard" class="section">
-        <header class="section-head">
-          <p class="eyebrow">Leaderboard</p>
-          <h2>The world's best.<br /><em>Live.</em></h2>
-          <p>This is the same online board you see in the game. Finish a run, enter your name, and your score shows up here.</p>
-        </header>
+        <p class="eyebrow">LEADERBOARD</p>
+        <h2 class="px-serif" data-lines="THE WORLD'S BEST.|LIVE.">The world's best. Live.</h2>
+        <p class="intro">The same online board as in the game. Finish a run, enter your name, and you're on it.</p>
 
-        <div class="board" aria-live="polite">
+        <div class="board panel panel-cream" aria-live="polite">
           <div class="board-head">
-            <span class="live"><i></i> Top 10 · updated <span id="lb-time">…</span></span>
-            <button class="btn btn-ghost btn-sm" id="lb-refresh" type="button">Refresh</button>
+            <span class="board-title"><span data-icon="trophy" data-color="#16241a" aria-hidden="true"></span>TOP 10</span>
+            <span class="board-time">UPDATED <span id="lb-time">…</span></span>
+            <button class="btn btn-dark btn-sm" id="lb-refresh" type="button">REFRESH</button>
           </div>
           <ol class="board-list" id="lb-list">
             <li class="row skel"></li><li class="row skel"></li><li class="row skel"></li><li class="row skel"></li><li class="row skel"></li>
           </ol>
-          <p class="board-msg" id="lb-msg" hidden></p>
+          <div class="board-msg" id="lb-msg" hidden></div>
           <div class="board-foot">
-            <p>Think you can beat them?</p>
-            <a class="btn btn-ball btn-sm" href="../">Get on the board</a>
+            <span>THINK YOU CAN BEAT THEM?</span>
+            <a class="btn btn-yellow btn-sm" href="../">GET ON THE BOARD ▸</a>
           </div>
         </div>
       </section>
 
       <!-- Creator -->
       <section id="creator" class="section">
-        <article class="creator">
-          <div class="creator-badge" aria-hidden="true">Y</div>
+        <article class="panel creator">
+          <div class="signature signature-lg" aria-hidden="true"><span>CRAFTED BY</span><b>YASHISH</b></div>
           <div>
-            <p class="eyebrow">Crafted by</p>
-            <h2>Yashish</h2>
-            <p>
-              The Court is made by Yashish, from the pixel art and physics to the crowd's cheers. It's written in plain HTML,
-              CSS and JavaScript, with no engine, no build step and no image files. Every court, brick and firefly is drawn in code.
-            </p>
-            <p class="credit">Music: Juhani Junkala (CC0) · Sound effects synthesised in the browser</p>
+            <h2 class="sr-only">Crafted by Yashish</h2>
+            <p>The Court is made by <b class="gold">YASHISH</b>, from the pixel art and physics to the cheers of the crowd.</p>
+            <p>Plain HTML, CSS and JavaScript: no engine, no build step, no image files. Every court, brick and firefly is drawn in code. The pictures on this page are drawn by the game itself.</p>
+            <p class="credit">MUSIC: JUHANI JUNKALA (CC0) · SOUND EFFECTS MADE IN THE BROWSER</p>
           </div>
         </article>
       </section>
 
       <!-- FAQ -->
       <section id="faq" class="section">
-        <header class="section-head">
-          <p class="eyebrow">FAQ</p>
-          <h2>Before you serve</h2>
-        </header>
+        <p class="eyebrow">FAQ</p>
+        <h2 class="px-serif" data-lines="BEFORE YOU SERVE">Before you serve</h2>
         <div class="faq">
-          <details>
-            <summary>Is it really free?</summary>
-            <p>Yes. Every court, superpower, theme and multiplayer match is free. There are no ads and no in-game purchases.</p>
-          </details>
-          <details>
-            <summary>Do I need to download anything?</summary>
-            <p>No. The Court runs in your web browser. Open the link and play.</p>
-          </details>
-          <details>
-            <summary>Does it work on my phone?</summary>
-            <p>Yes, on phones, tablets, laptops and desktops. On touch screens you drag to move and tap to serve. Phones that can vibrate buzz on every hit.</p>
-          </details>
-          <details>
-            <summary>Is my progress saved?</summary>
-            <p>Your unlocked courts, stars and settings save on your device. Scores you enter at the end of a run go to the online leaderboard.</p>
-          </details>
-          <details>
-            <summary>How does multiplayer work?</summary>
-            <p>Tap Multiplayer and share your invite link. When your friend opens it, you both get the same countdown and the same courts. Each of you plays your own run while seeing the other's score live. The server checks the scores and names the winner.</p>
-          </details>
+          <details class="panel"><summary>IS IT REALLY FREE?</summary><p>Yes. Every court, power, theme and match is free. No ads, no purchases.</p></details>
+          <details class="panel"><summary>DO I NEED TO DOWNLOAD ANYTHING?</summary><p>No. It runs in your web browser. Open the link and play.</p></details>
+          <details class="panel"><summary>DOES IT WORK ON MY PHONE?</summary><p>Yes: phones, tablets, laptops and desktops. Drag to move, tap to serve.</p></details>
+          <details class="panel"><summary>IS MY PROGRESS SAVED?</summary><p>Unlocked courts, stars and settings save on your device. Scores you enter go on the online board.</p></details>
+          <details class="panel"><summary>HOW DOES MULTIPLAYER WORK?</summary><p>Share your invite link. When your friend opens it you both get the same countdown and the same courts, and see each other's score live. The server names the winner.</p></details>
         </div>
       </section>
 
-      <!-- Final CTA -->
+      <!-- Final call -->
       <section class="final">
-        <div class="final-net" aria-hidden="true"></div>
-        <h2>Your court is ready.</h2>
-        <p>No download. No sign-up. Free on desktop and mobile.</p>
-        <a class="btn btn-ball btn-lg" href="../">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg>
-          Play The Court
-        </a>
+        <canvas id="final-scene" aria-hidden="true"></canvas>
+        <div class="final-ui">
+          <h2 class="px-serif" data-lines="YOUR COURT IS READY." data-shadow="#7a2420">Your court is ready.</h2>
+          <p>NO DOWNLOAD · NO SIGN-UP · FREE ON DESKTOP &amp; MOBILE</p>
+          <a class="btn btn-yellow btn-lg" href="../">PLAY THE COURT ▸</a>
+        </div>
       </section>
     </main>
 
     <footer class="foot">
-      <a class="brand" href="#top"><span class="ball" aria-hidden="true"></span><span>The Court</span></a>
-      <p>Crafted by Yashish · © 2026</p>
+      <a class="brand" href="#top"><i class="px-ball" aria-hidden="true"></i><span>THE COURT</span></a>
+      <p>CRAFTED BY YASHISH · 2026</p>
       <nav aria-label="Footer">
-        <a href="../">Play</a>
-        <a href="#leaderboard">Leaderboard</a>
-        <a href="#multiplayer">Multiplayer</a>
+        <a href="../">PLAY</a>
+        <a href="#leaderboard">SCORES</a>
+        <a href="#multiplayer">MULTIPLAYER</a>
         <a href="#faq">FAQ</a>
       </nav>
     </footer>

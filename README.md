@@ -89,6 +89,10 @@ Each court's music builds with the court: it starts mellow (the high end muffled
 
 **Choosing a theme.** PLAY goes straight into the game on Automatic. Every visit turns the rotation to start on a different country than the last visit did (kept in `localStorage` under `the-court.look`, apart from the save). The theme can be changed from Pause, then Theme: Automatic or one of the four countries. Automatic follows the rotation. Picking a country keeps that country on every court until Automatic is picked again. The choice is saved with the sound settings (`settings.theme`: `auto`, `japan`, `newyork`, `london` or `india`). A change of theme cross-fades over about 0.35 s.
 
+## Landing page
+
+`landing/` is a one-page website for the game: the hero with a small self-playing court, the highlights (no download, desktop and mobile, free), gameplay, superpowers, themes, multiplayer, the live leaderboard, the creator, an FAQ and a call to play. Every Play button goes to the game (`../`). The leaderboard is the game's own online board: the page imports `fetchTopScores` from `js/remote.js`, so it reads the same Supabase table with the same settings (`js/config.js`) and shows the top 10. It only reads, and it never submits a score. Served from GitHub Pages it is at `/game/landing/`.
+
 ## Architecture
 
 ```

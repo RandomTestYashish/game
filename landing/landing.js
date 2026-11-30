@@ -8,6 +8,7 @@ import { W, H, ctx, PAL, initCanvas, setSize, setTarget, makeLayer, rect, text, 
 import { P, MAT, setCam, buildLayers, drawScene, setTheme, drawThemePreview, drawBlock, drawBall, drawShadow } from '../js/scene.js';
 import { COUNTRIES, getCourtTheme } from '../js/themes.js';
 import { fetchTopScores } from '../js/remote.js';
+import { drawBust, drawCreator } from './characters.js';
 import { onlineEnabled } from '../js/config.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -224,7 +225,7 @@ function renderSerif(el) {
   const maxW = Math.floor(avail / scale) - 4;
   const shadow = el.dataset.shadow || PAL.ink;
   const lines = [];
-  el.dataset.lines.split('|').forEach((src, i) => wrapSerif(src, maxW).forEach((l) => lines.push({ text: l, color: i ? PAL.yellow : PAL.cream })));
+  el.dataset.lines.split('|').forEach((src, i) => wrapSerif(src, maxW).forEach((l) => lines.push({ text: l, color: el.dataset.color || (i ? PAL.yellow : PAL.cream) })));
   const lh = SERIF_SIZE + 6;
   const w = Math.max(...lines.map((l) => serifW(l.text, SERIF_SIZE, SERIF_SP))) + 4;
   const h = lines.length * lh + 4;
@@ -350,8 +351,12 @@ function versus() {
     { name: 'YASHISH', skill: 0.95, el: sides[0] },
     { name: 'RIVAL', skill: 0.93, el: sides[1] },
   ];
-  players.forEach((p) => {
-    p.ctx = p.el.querySelector('canvas').getContext('2d');
+  players.forEach((p, i) => {
+    p.who = i ? 'rival' : 'yashish';
+    p.face = p.el.querySelector('.avatar');
+    p.faceCv = Object.assign(document.createElement('canvas'), { width: 13, height: 15 });
+    p.face.replaceChildren(p.faceCv);
+    p.ctx = p.el.querySelector('canvas.vs-court').getContext('2d');
     p.scoreEl = p.el.querySelector('.vs-score');
     p.heartsEl = p.el.querySelector('.hearts');
     p.courtEl = p.el.querySelector('.vs-court-n');
@@ -386,7 +391,7 @@ function versus() {
     clock = MATCH;
     feed.replaceChildren();
     players.forEach((p) => {
-      Object.assign(p, { score: 0, lives: 3, court: 1, combo: 0, out: false, px: CW / 2, wide: 0, smash: 0, shield: false, drops: [], sparks: [], banner: null, bannerT: 0, result: null });
+      Object.assign(p, { mood: 'normal', moodT: 0, score: 0, lives: 3, court: 1, combo: 0, out: false, px: CW / 2, wide: 0, smash: 0, shield: false, drops: [], sparks: [], banner: null, bannerT: 0, result: null });
       p.bricks = bricksFor(1);
       serve(p, CW / 2);
     });
@@ -406,11 +411,35 @@ function versus() {
     p.bannerT = 1.4;
   }
 
+  // The player's face reacts: happy on a combo, a tool or a cleared court,
+  // sad on a lost ball, wide-eyed on a Smash. It hops when happy.
+  function feel(p, mood, secs = 1.2) {
+    p.mood = mood;
+    p.moodT = secs;
+  }
+
+  function drawFace(p) {
+    const mood = p.out ? 'sad' : p.result === 'WINS!' ? 'happy' : p.moodT > 0 ? p.mood : 'normal';
+    const hop = mood === 'happy' && Math.floor(performance.now() / 160) % 2 ? 1 : 0;
+    const key = mood + hop;
+    if (p.faceKey === key) return;
+    p.faceKey = key;
+    const c = p.faceCv.getContext('2d');
+    c.clearRect(0, 0, 13, 15);
+    setTarget(c);
+    try {
+      drawBust(p.who, 0, 2 - hop, mood);
+    } finally {
+      setTarget(null);
+    }
+  }
+
   function step(p, i) {
     if (p.out) return;
     p.wide = Math.max(0, p.wide - 1 / 60);
     p.smash = Math.max(0, p.smash - 1 / 60);
     p.bannerT = Math.max(0, p.bannerT - 1 / 60);
+    p.moodT = Math.max(0, (p.moodT || 0) - 1 / 60);
     const hw = p.wide > 0 ? 13 : 8;
     // The racket chases the lowest ball coming down; now and then it misjudges.
     const target = p.balls.filter((b) => b.vy > 0).sort((a, b) => b.y - a.y)[0] || p.balls[0];
@@ -435,7 +464,7 @@ function versus() {
         b.vx = Math.sin(off * 1.05) * sp;
         b.vy = -Math.cos(off * 1.05) * sp;
         if (Math.abs(b.vx) < 0.3) b.vx = b.vx < 0 ? -0.35 : 0.35;
-        if (p.combo >= 3) say(`COMBO ×${Math.min(3, 1 + Math.floor(p.combo / 3))}!`, i);
+        if (p.combo >= 3) { say(`COMBO ×${Math.min(3, 1 + Math.floor(p.combo / 3))}!`, i); feel(p, 'happy'); }
         p.combo = 0;
       }
       for (const k of p.bricks) {
@@ -467,6 +496,7 @@ function versus() {
         else if (d.kind === 'smash') { p.smash = 5; say('SMASH! THROUGH EVERYTHING', i); }
         else { p.shield = true; say('CAUGHT A SHIELD', i); }
         bannerOn(p, d.kind.toUpperCase());
+        feel(p, d.kind === 'smash' ? 'wow' : 'happy');
         return false;
       }
       return d.y < CH + 4;
@@ -488,6 +518,7 @@ function versus() {
       } else {
         say('LOST A BALL', i);
         bannerOn(p, 'OOPS!');
+        feel(p, 'sad', 1.6);
         serve(p, p.px);
       }
     }
@@ -499,6 +530,7 @@ function versus() {
       p.bricks = bricksFor(p.court);
       p.drops = [];
       bannerOn(p, 'COURT ' + p.court);
+      feel(p, 'happy', 1.6);
       serve(p, p.px);
     }
     p.sparks = p.sparks.filter((s) => { s.x += s.vx; s.y += s.vy; s.vy += 0.06; return --s.t > 0; });
@@ -551,6 +583,7 @@ function versus() {
 
   function updateDom() {
     players.forEach((p) => {
+      drawFace(p);
       if (shown['s' + p.name] !== p.score) { p.scoreEl.textContent = p.score; shown['s' + p.name] = p.score; }
       const hearts = '♥'.repeat(Math.max(0, p.lives)) + '<span class="lost">' + '♥'.repeat(3 - Math.max(0, p.lives)) + '</span>';
       if (shown['h' + p.name] !== hearts) { p.heartsEl.innerHTML = hearts; shown['h' + p.name] = hearts; }
@@ -615,6 +648,54 @@ function versus() {
   }).observe(card);
 }
 
+/* ---------------------------------------------------------------- creator stage */
+
+// The creator on a court of the day's country, keeping a ball up on the
+// racket, under fireflies; a sparkle and a grin at the top of each bounce.
+function creatorStage() {
+  const cv = document.getElementById('creator-stage');
+  if (!cv) return;
+  const SW = cv.width, SH = cv.height;
+  const t1 = getCourtTheme(1, look.countryId);
+  const bg = paint(SW, SH, () => drawThemePreview(t1, 0, 0, SW, SH));
+  const g = cv.getContext('2d');
+  const flies = Array.from({ length: 9 }, (_, i) => ({ x: (i * 37) % SW, y: 8 + ((i * 23) % 40), p: i * 1.7 }));
+  function draw(t) {
+    g.drawImage(bg, 0, 0);
+    setTarget(g);
+    try {
+      for (const f of flies) {
+        const on = Math.sin(t * 2 + f.p) > 0.2;
+        if (on) rect(Math.round(f.x + Math.sin(t * 0.7 + f.p) * 4), Math.round(f.y + Math.cos(t * 0.9 + f.p) * 3), 1, 1, '#f6ffa6');
+      }
+      const x = Math.round(SW / 2 - 9);
+      const y = SH - 28;
+      drawShadow(SW / 2, SH - 7, 10, 2, 0.4);
+      const top = Math.abs(Math.sin(t * 3.2)) > 0.92;
+      const ball = drawCreator(x, y, t, top ? 'happy' : 'normal');
+      drawShadow(ball.bx, SH - 6, 2 + Math.round((1 - ball.up) * 2), 1, 0.3);
+      drawBall(ball.bx, ball.by, 2);
+      if (top) [[-4, -3], [4, -2], [0, -5]].forEach(([dx, dy]) => rect(ball.bx + dx, ball.by + dy, 1, 1, '#ffffff'));
+    } finally {
+      setTarget(null);
+    }
+  }
+  if (reduced) return draw(0.35);
+  let on = false;
+  const t0 = performance.now();
+  const loop = (now) => {
+    if (!on) return;
+    draw((now - t0) / 1000);
+    requestAnimationFrame(loop);
+  };
+  new IntersectionObserver(([e]) => {
+    const was = on;
+    on = e.isIntersecting;
+    if (on && !was) requestAnimationFrame(loop);
+  }).observe(cv);
+  draw(0);
+}
+
 /* ---------------------------------------------------------------- start */
 
 drawSprites();
@@ -630,6 +711,7 @@ addEventListener('resize', () => {
     renderHeadings();
   }
 });
+creatorStage();
 loadBoard();
 reveal();
 versus();

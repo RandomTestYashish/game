@@ -181,12 +181,12 @@
             </div>
             <div class="vs-sides">
               <div class="vs-side" data-side="0">
-                <div class="vs-tag"><span class="avatar a1">Y</span><div><b>YASHISH</b><span class="hearts"></span></div></div>
+                <div class="vs-tag"><span class="avatar a1" data-char="yashish" aria-hidden="true"></span><div><b>YASHISH</b><span class="hearts"></span></div></div>
                 <canvas class="vs-court" width="100" height="84" aria-hidden="true"></canvas>
                 <div class="vs-meta"><span class="vs-score">0</span><span class="vs-court-n">COURT 1</span></div>
               </div>
               <div class="vs-side" data-side="1">
-                <div class="vs-tag"><span class="avatar a2">R</span><div><b>RIVAL</b><span class="hearts"></span></div></div>
+                <div class="vs-tag"><span class="avatar a2" data-char="rival" aria-hidden="true"></span><div><b>RIVAL</b><span class="hearts"></span></div></div>
                 <canvas class="vs-court" width="100" height="84" aria-hidden="true"></canvas>
                 <div class="vs-meta"><span class="vs-score">0</span><span class="vs-court-n">COURT 1</span></div>
               </div>
@@ -225,11 +225,24 @@
       <!-- Creator -->
       <section id="creator" class="section">
         <article class="panel creator">
-          <div class="signature signature-lg" aria-hidden="true"><span>CRAFTED BY</span><b>YASHISH</b></div>
-          <div>
-            <h2 class="sr-only">Crafted by Yashish</h2>
+          <div class="stage">
+            <canvas id="creator-stage" width="84" height="63" aria-hidden="true"></canvas>
+            <div class="signature signature-lg" aria-hidden="true"><span>CRAFTED BY</span><b>YASHISH</b></div>
+          </div>
+          <div class="creator-info">
+            <p class="eyebrow">THE CREATOR</p>
+            <h2 class="px-serif" data-lines="YASHISH" data-color="#f5e663" data-shadow="#7a2420">Crafted by Yashish</h2>
             <p>The Court is made by <b class="gold">YASHISH</b>, from the pixel art and physics to the cheers of the crowd.</p>
             <p>Plain HTML, CSS and JavaScript: no engine, no build step, no image files. Every court, brick and firefly is drawn in code. The pictures on this page are drawn by the game itself.</p>
+            <ul class="stats" aria-label="The Court in numbers">
+              <li><span data-icon="bricks" aria-hidden="true"></span><b>120</b><small>COURTS</small></li>
+              <li><span data-icon="smash" aria-hidden="true"></span><b>6</b><small>POWERS</small></li>
+              <li><span data-icon="star" aria-hidden="true"></span><b>4</b><small>COUNTRIES</small></li>
+              <li><span data-icon="check" aria-hidden="true"></span><b>0</b><small>IMAGE FILES</small></li>
+            </ul>
+            <ul class="made-with" aria-label="Made with">
+              <li>HTML</li><li>CSS</li><li>JAVASCRIPT</li>
+            </ul>
             <p class="credit">MUSIC: JUHANI JUNKALA (CC0) · SOUND EFFECTS MADE IN THE BROWSER</p>
           </div>
         </article>

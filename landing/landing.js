@@ -4,8 +4,8 @@
 // sprites (js/gfx.js). The leaderboard is read with the game's own reader
 // (js/remote.js), so it is the same board the game shows.
 
-import { W, H, ctx, PAL, initCanvas, setSize, setTarget, makeLayer, rect, text, serif, serifW, icon, clamp, easeOut } from '../js/gfx.js';
-import { P, MAT, setCam, buildLayers, drawScene, setTheme, drawThemePreview, drawBlock, drawBall, drawShadow } from '../js/scene.js';
+import { ctx, PAL, setTarget, makeLayer, rect, text, serif, serifW, icon, clamp } from '../js/gfx.js';
+import { MAT, drawThemePreview, drawBlock, drawBall, drawShadow } from '../js/scene.js';
 import { COUNTRIES, getCourtTheme } from '../js/themes.js';
 import { fetchTopScores } from '../js/remote.js';
 import { drawBust, drawCreator } from './characters.js';
@@ -26,118 +26,41 @@ function paint(w, h, fn) {
   return layer.canvas;
 }
 
-/* ---------------------------------------------------------------- hero scene */
+/* ---------------------------------------------------------------- hero: the real game */
 
-const heroEl = document.querySelector('.hero');
-const sceneEl = document.getElementById('scene');
-initCanvas(sceneEl);
-
-// A different country on each visit, as in the game. Court 1 is never a Black Court.
+// A country for the page's pictures, different on each visit, as in the game.
 const country = Math.floor(Math.random() * COUNTRIES.length);
 const look = getCourtTheme(1, COUNTRIES[country].id);
-heroEl.style.setProperty('--grass', look.courtPalette.court);
 
-const PYRAMID = [
-  ['T', 'H', 'L', 'S'],
-  ['H', 'H', 'L'],
-  ['T', 'L'],
-];
-
-let unit = 2;
-function layoutHero() {
-  const vw = document.documentElement.clientWidth;
-  const vh = window.innerHeight;
-  // One game pixel is a whole number of screen pixels: about 240 x 320 game
-  // pixels fit, as in the game, and never more than the scene is built for.
-  unit = clamp(Math.floor(Math.min(vw / 240, vh / 320)), 2, 6);
-  unit = Math.max(unit, Math.ceil(vw / 760), Math.ceil(vh / 520));
-  const w = clamp(Math.ceil(vw / unit), 240, 760);
-  const h = clamp(Math.ceil(vh / unit), 320, 520);
-  if (w !== W || h !== H) {
-    setSize(w, h);
-    buildLayers();
-  }
-  setTheme(look);
-  sceneEl.style.width = w * unit + 'px';
-  sceneEl.style.height = h * unit + 'px';
-  setCam(0);
-  P.landing = 1;
-  // The menu sits on the court just under the pyramid, as on the game's first screen.
-  const uiTop = (P.wb + 58) * unit;
-  heroEl.style.setProperty('--ui-top', uiTop + 'px');
-  const ui = heroEl.querySelector('.hero-ui');
-  const sig = heroEl.querySelector('.signature');
-  const below = ui.offsetHeight + (getComputedStyle(sig).position === 'absolute' && innerWidth <= 760 ? sig.offsetHeight + 16 * unit : 0);
-  heroEl.style.setProperty('--hero-h', Math.max(h * unit, uiTop + below) + 'px');
-}
-
-function drawTitle(t) {
-  const top = Math.max(Math.round(P.wb * 0.16), Math.min(Math.round(H * 0.24), P.wb - 176)) + 10;
-  const cyc = t % 4.5;
-  const words = [
-    { str: 'THE', x: W / 2 + 3, y: top, size: 15, sp: 5, lift: 1 },
-    { str: 'COURT', x: W / 2 + 2, y: top + 20, size: 40, sp: 3, lift: 3 },
-  ];
-  let n = 0;
-  for (const wd of words) {
-    let x = Math.round(wd.x - serifW(wd.str, wd.size, wd.sp) / 2);
-    for (const ch of wd.str) {
-      const ph = (cyc - n * 0.11) / 0.45;
-      const up = !reduced && ph > 0 && ph < 1 ? Math.round(Math.sin(ph * Math.PI) * wd.lift) : 0;
-      serif(ch, x, wd.y - up, wd.size, PAL.cream, { shadow: '#7a2420' });
-      x += serifW(ch, wd.size) + wd.sp;
-      n++;
+// The game runs in the frame from the start (its title screen is the
+// preview). A cover keeps the page scrolling under a finger until the
+// player taps in; DONE puts the cover back.
+function heroGame() {
+  const frame = document.getElementById('game');
+  const cover = document.getElementById('screen-cover');
+  const exit = document.getElementById('screen-exit');
+  const play = () => {
+    cover.hidden = true;
+    exit.hidden = false;
+    frame.focus();
+    try {
+      frame.contentWindow.focus();
+    } catch {
+      /* fine */
     }
-  }
-  rect(W / 2 - 22, top + 58, 44, 1, PAL.cream);
-}
-
-function drawPyramid(t) {
-  const base = P.wb + 46;
-  drawShadow(W / 2, base + 1, 50, 4, 0.3);
-  let i = 0;
-  PYRAMID.forEach((row, r) => {
-    const bw = 23;
-    const x0 = Math.round(W / 2 - (row.length * bw) / 2);
-    row.forEach((type, c) => {
-      i++;
-      const h = type === 'S' ? 7 : 12;
-      const yn = base - r * 13;
-      const xl = x0 + c * bw;
-      drawBlock(xl, xl + bw - 1, yn, xl + 1, xl + bw - 2, yn - 5, h, h, type, 1000 + i * 7919);
-    });
+  };
+  cover.addEventListener('click', play);
+  exit.addEventListener('click', () => {
+    cover.hidden = false;
+    exit.hidden = true;
   });
-  const cx = Math.round(W / 2) - 1;
-  const bounce = reduced ? 0 : Math.round(Math.abs(Math.sin(t * 2.2)) * 6 * easeOut(Math.min(1, t / 1.5)));
-  const cy = base - 49 - bounce;
-  drawBall(cx, cy, 7);
-  for (const [dx, dy] of [[-4, -4], [-3, -2], [-3, 0], [-3, 2], [-4, 4], [4, -4], [3, -2], [3, 0], [3, 2], [4, 4]]) rect(cx + dx, cy + dy, 1, 1, '#f6ffa6');
-  [[-11, -6], [10, -8], [-8, -11], [12, -1], [0, -13], [-13, 1]].forEach(([dx, dy], k) => {
-    const tw = Math.sin(t * 2.4 + k * 1.9);
-    if (tw > 0.55) rect(cx + dx, cy + dy, 1, 1, tw > 0.9 ? '#ffffff' : PAL.cream);
+  // "Play now" scrolls to the game and starts it.
+  document.getElementById('cta-play').addEventListener('click', (e) => {
+    e.preventDefault();
+    document.getElementById('play').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    play();
   });
 }
-
-let heroOn = true;
-const t0 = performance.now();
-function frame(now) {
-  const t = (now - t0) / 1000;
-  setCam(Math.sin(t * 0.45) * 0.014);
-  P.landing = 1;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  drawScene(t);
-  drawPyramid(t);
-  drawTitle(t);
-  if (heroOn && !reduced) requestAnimationFrame(frame);
-}
-
-layoutHero();
-new IntersectionObserver(([e]) => {
-  const was = heroOn;
-  heroOn = e.isIntersecting;
-  if (heroOn && !was && !reduced) requestAnimationFrame(frame);
-}).observe(heroEl);
-requestAnimationFrame(frame);
 
 /* ---------------------------------------------------------------- sprites */
 
@@ -221,7 +144,7 @@ function wrapSerif(line, maxW) {
 
 function renderSerif(el) {
   const avail = el.clientWidth || el.parentElement.clientWidth;
-  const scale = avail >= 560 ? 3 : 2;
+  const scale = el.dataset.scale === 'hero' ? (avail >= 900 ? 5 : avail >= 560 ? 3 : 2) : avail >= 560 ? 3 : 2;
   const maxW = Math.floor(avail / scale) - 4;
   const shadow = el.dataset.shadow || PAL.ink;
   const lines = [];
@@ -702,10 +625,10 @@ drawSprites();
 // The serif is the game's (Georgia, pixelated); the 5x7 font is a web font,
 // so lay out the hero again once it has loaded.
 renderHeadings();
-document.fonts.ready.then(() => { layoutHero(); renderHeadings(); });
+document.fonts.ready.then(renderHeadings);
+heroGame();
 let lastW = innerWidth;
 addEventListener('resize', () => {
-  layoutHero();
   if (innerWidth !== lastW) {
     lastW = innerWidth;
     renderHeadings();

@@ -31,32 +31,39 @@
     </header>
 
     <main id="top">
-      <!-- Hero: the game's own landing scene, drawn by the game's code -->
+      <!-- Hero: a headline, the ways in, and the real game, playable right here -->
       <section class="hero">
-        <canvas id="scene" aria-hidden="true"></canvas>
-        <h1 class="sr-only">The Court</h1>
-        <div class="hero-ui">
-          <p class="hero-tag">A PIXEL-ART BLOCK-BREAKER ON A TENNIS COURT AT DUSK</p>
-          <div class="hero-cards">
-            <a class="card card-gold" href="../">
-              <span class="card-art" data-art="ball" aria-hidden="true"></span>
-              <span class="card-div" aria-hidden="true"></span>
-              <span class="card-text"><b>THE RALLY</b><small>PLAY NOW • FREE</small></span>
-              <span class="card-arrow" aria-hidden="true"></span>
-            </a>
-            <a class="card card-dark" href="../">
-              <span class="card-art" data-art="people" aria-hidden="true"></span>
-              <span class="card-div" aria-hidden="true"></span>
-              <span class="card-text"><b>MULTIPLAYER</b><small>SHARE A LINK • SYNCED</small></span>
-              <span class="card-arrow" aria-hidden="true"></span>
-            </a>
-          </div>
-          <ul class="chips" aria-label="Highlights">
-            <li class="chip"><span data-icon="check" aria-hidden="true"></span>NO DOWNLOAD</li>
-            <li class="chip"><span data-icon="star" aria-hidden="true"></span>DESKTOP &amp; MOBILE</li>
-            <li class="chip"><span data-icon="heart" aria-hidden="true"></span>FREE</li>
-          </ul>
+        <div class="hero-glow" aria-hidden="true"></div>
+        <p class="pill"><span class="dot" aria-hidden="true"></span>FREE · NO DOWNLOAD · DESKTOP &amp; MOBILE</p>
+        <h1 class="px-serif" data-lines="SERVE. SMASH.|CLEAR THE COURT." data-scale="hero">Serve. Smash. Clear the court.</h1>
+        <p class="lede">The Court is a pixel-art block-breaker on a garden tennis court at dusk: 120 courts, six superpowers, a live leaderboard and matches against your friends. It runs in your browser, so you can start in a second.</p>
+        <div class="cta-row">
+          <a class="btn btn-yellow btn-lg" href="#play" id="cta-play">PLAY NOW. IT'S FREE ▸</a>
+          <a class="btn btn-dark btn-lg" href="#leaderboard">SEE THE LEADERBOARD</a>
         </div>
+        <ul class="facts" aria-label="Highlights">
+          <li><b>0 MB</b> TO INSTALL</li>
+          <li><b>120</b> COURTS</li>
+          <li><b>6</b> SUPERPOWERS</li>
+          <li><b>4</b> COUNTRIES</li>
+        </ul>
+
+        <!-- The game itself, in a browser frame -->
+        <figure class="device" id="play">
+          <div class="device-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="url">RANDOMTESTYASHISH.GITHUB.IO/GAME</span>
+            <a class="device-btn" href="../" title="Open the game full screen">FULL SCREEN ▸</a>
+          </div>
+          <div class="screen">
+            <iframe id="game" title="The Court: the game. Tap Play here to start." src="../?from=landing" allow="autoplay; fullscreen; vibrate" loading="eager"></iframe>
+            <button class="screen-cover" id="screen-cover" type="button" aria-label="Play The Court here">
+              <span class="btn btn-yellow btn-lg">▸ TAP TO PLAY HERE</span>
+              <small>MOUSE, KEYS OR TOUCH · SOUND ON</small>
+            </button>
+            <button class="screen-exit" id="screen-exit" type="button" hidden>DONE</button>
+          </div>
+        </figure>
         <a class="signature" href="#creator" aria-label="Crafted by Yashish">
           <span>CRAFTED BY</span>
           <b>YASHISH</b>

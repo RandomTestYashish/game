@@ -180,103 +180,105 @@ b, strong { font-weight: 400; }
 
 .hero {
   position: relative;
-  min-height: max(var(--hero-h, 100svh), 560px);
-  overflow: hidden;
-  background: var(--grass, #2f6a45);
-}
-#scene { position: absolute; left: 50%; top: 0; transform: translateX(-50%); }
-.hero-ui {
-  position: absolute;
-  left: 50%;
-  top: var(--ui-top, 62%);
-  transform: translateX(-50%);
   width: min(var(--max), calc(100% - 32px));
+  margin: 0 auto;
+  padding: calc(32 * var(--u) + 60px) 0 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  gap: calc(8 * var(--u));
-  padding-bottom: calc(16 * var(--u));
+  text-align: center;
 }
-.hero-tag { color: var(--white); text-align: center; background: rgba(12, 31, 22, 0.82); padding: var(--u) calc(5 * var(--u)); border-radius: var(--u); }
-
-/* The two big landing cards (ui.js card): an art slot, a divider, a chunky
-   title over a subtitle, and an arrow. */
-.hero-cards { display: grid; grid-template-columns: 1fr 1fr; gap: calc(6 * var(--u)); width: min(100%, 860px); }
-.card {
-  --face: var(--yellow);
-  --face-hi: var(--yellow-hi);
-  --lip: var(--yellow-lo);
-  --out: var(--ink);
-  --ln: #fff8c8;
-  --ln2: var(--yellow-lo);
-  --tx: var(--ink);
-  --st: #3b4a22;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: calc(5 * var(--u));
-  padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
-  min-height: calc(28 * var(--u));
-  text-decoration: none;
-  color: var(--tx);
-  background: var(--face);
-  border-radius: calc(2 * var(--u));
-  box-shadow:
-    0 calc(2 * var(--u)) 0 0 var(--lip),
-    0 0 0 var(--u) var(--out),
-    0 calc(2 * var(--u)) 0 var(--u) var(--out);
+/* The dusk over the court: the sky's colours, in hard bands. */
+.hero-glow {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 0;
+  width: 100vw;
+  height: calc(100% + 40px);
+  transform: translateX(-50%);
+  background: linear-gradient(180deg,
+    #171b3b 0 8%, #24204d 8% 16%, #3d2660 16% 24%, #6e2d6c 24% 30%, #8a3570 30% 34%,
+    #4a2a55 34% 38%, #2a2440 38% 42%, #172a2a 42% 46%, transparent 52%);
+  pointer-events: none;
 }
-.card::before {
+.hero-glow::after {
+  /* stars */
   content: '';
   position: absolute;
-  inset: 0;
-  pointer-events: none;
+  inset: 0 0 60% 0;
   background:
-    linear-gradient(var(--ln) 0 0) left calc(5 * var(--u)) top calc(2 * var(--u)) / calc(100% - 10 * var(--u)) var(--u) no-repeat,
-    linear-gradient(var(--ln2) 0 0) left calc(5 * var(--u)) bottom calc(2 * var(--u)) / calc(100% - 10 * var(--u)) var(--u) no-repeat,
-    linear-gradient(var(--ln) 0 0) left calc(2 * var(--u)) top calc(5 * var(--u)) / var(--u) calc(100% - 10 * var(--u)) no-repeat,
-    linear-gradient(var(--ln2) 0 0) right calc(2 * var(--u)) top calc(5 * var(--u)) / var(--u) calc(100% - 10 * var(--u)) no-repeat,
-    linear-gradient(var(--ln) 0 0) left calc(3 * var(--u)) top calc(3 * var(--u)) / var(--u) var(--u) no-repeat,
-    linear-gradient(var(--ln) 0 0) right calc(3 * var(--u)) top calc(3 * var(--u)) / var(--u) var(--u) no-repeat,
-    linear-gradient(var(--ln) 0 0) left calc(3 * var(--u)) bottom calc(3 * var(--u)) / var(--u) var(--u) no-repeat,
-    linear-gradient(var(--ln) 0 0) right calc(3 * var(--u)) bottom calc(3 * var(--u)) / var(--u) var(--u) no-repeat;
+    radial-gradient(circle, #efe6c8 0 1px, transparent 1.5px) 0 0 / 97px 61px,
+    radial-gradient(circle, #f6ffa6 0 1px, transparent 1.5px) 40px 25px / 151px 89px;
+  opacity: 0.6;
 }
-.card:hover { background: var(--face-hi); }
-.card:active { transform: translateY(var(--u)); }
-.card-dark { --face: #0d1f16; --face-hi: var(--panel-hi); --lip: var(--deep); --out: var(--cream); --ln: var(--line); --ln2: var(--line); --tx: var(--cream); --st: var(--sub); }
-.card-dark:hover { --out: var(--yellow); }
-.card-art { flex: none; width: calc(22 * var(--u)); height: calc(16 * var(--u)); display: grid; place-items: center; }
-.card-art canvas { width: 100%; height: 100%; }
-.card-div { flex: none; align-self: stretch; width: var(--u); margin: calc(1 * var(--u)) 0; background: var(--tx); opacity: 0.85; }
-.card-dark .card-div { background: var(--cream-lo); }
-.card-text { display: grid; gap: calc(3 * var(--u)); flex: 1; min-width: 0; }
-.card-text b { font-size: calc(10px * var(--k) + 10px); line-height: 1; text-shadow: 0 var(--u) 0 color-mix(in srgb, var(--out) 40%, transparent); }
-.card-gold .card-text b { text-shadow: none; }
-.card-text small { font-size: 20px; line-height: 20px; color: var(--st); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The arrow: a pixel triangle, nudging forward now and then. */
-.card-arrow {
-  flex: none;
-  width: calc(4 * var(--u));
-  height: calc(7 * var(--u));
-  background: var(--tx);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-  animation: nudge 2.4s steps(1) infinite;
-}
-@keyframes nudge { 0% { transform: translateX(var(--u)); } 12% { transform: none; } }
-
-.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)); justify-content: center; }
-.chip {
+.pill {
   display: inline-flex;
   align-items: center;
   gap: calc(4 * var(--u));
-  padding: calc(4 * var(--u)) calc(8 * var(--u));
+  padding: calc(2 * var(--u)) calc(7 * var(--u));
   background: #0d1f16;
   color: var(--cream);
-  border-radius: calc(2 * var(--u));
-  box-shadow: 0 0 0 var(--u) var(--cream), 0 calc(2 * var(--u)) 0 0 var(--deep), 0 calc(2 * var(--u)) 0 var(--u) var(--cream);
+  border-radius: 999px;
+  box-shadow: 0 0 0 var(--u) var(--cream-lo);
+  margin-bottom: calc(10 * var(--u));
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
 }
-[data-icon] { display: inline-block; width: calc(11 * var(--u)); height: calc(11 * var(--u)); flex: none; }
-[data-icon] canvas { width: 100%; height: 100%; }
-.chip [data-icon] { color: var(--yellow); width: calc(7 * var(--u) + 4px); height: calc(7 * var(--u) + 4px); }
+.dot { width: calc(3 * var(--u)); height: calc(3 * var(--u)); background: var(--yellow); box-shadow: 0 0 0 var(--u) rgba(245, 230, 99, 0.3); animation: blink 1.6s steps(1) infinite; }
+.hero h1.px-serif { margin-bottom: calc(8 * var(--u)); }
+.lede { max-width: 760px; color: var(--cream); text-shadow: 0 2px 0 #0c1f16; }
+.cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(8 * var(--u)) calc(7 * var(--u)); margin-top: calc(12 * var(--u)); }
+.facts { list-style: none; margin: calc(12 * var(--u)) 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: calc(3 * var(--u)) calc(10 * var(--u)); color: var(--dim); }
+.facts b { color: var(--cream); }
+
+/* The browser frame around the real game. */
+.device {
+  margin: calc(18 * var(--u)) 0 0;
+  width: min(980px, 100%);
+  padding: 0 calc(4 * var(--u)) calc(4 * var(--u));
+  background: #17342a;
+  border-radius: calc(4 * var(--u));
+  box-shadow:
+    0 0 0 var(--u) var(--cream),
+    0 calc(4 * var(--u)) 0 0 var(--deep),
+    0 calc(4 * var(--u)) 0 var(--u) var(--cream),
+    0 calc(16 * var(--u)) 0 calc(6 * var(--u)) rgba(0, 0, 0, 0.25);
+}
+.device-bar { display: flex; align-items: center; gap: calc(5 * var(--u)); padding: calc(4 * var(--u)) calc(2 * var(--u)); }
+.dots { display: flex; gap: calc(2 * var(--u)); }
+.dots i { width: calc(4 * var(--u)); height: calc(4 * var(--u)); background: #3f6b50; }
+.dots i:first-child { background: #d77c63; }
+.dots i:nth-child(2) { background: var(--yellow-lo); }
+.url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); background: #0a1a12; padding: 0 calc(4 * var(--u)); border-radius: 999px; }
+.device-btn { flex: none; text-decoration: none; color: var(--yellow); }
+.device-btn:hover { color: var(--yellow-hi); }
+.screen { position: relative; aspect-ratio: 16 / 10; background: #0c1f16; border-radius: calc(2 * var(--u)); overflow: hidden; box-shadow: 0 0 0 var(--u) var(--ink); }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+/* Until the player taps in, the game shows its title screen behind a cover,
+   so the page still scrolls under a finger. */
+.screen-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: end center;
+  justify-items: center;
+  gap: calc(4 * var(--u));
+  padding: 0 0 calc(16 * var(--u));
+  border: 0;
+  font: inherit;
+  color: var(--white);
+  cursor: pointer;
+  background: linear-gradient(180deg, transparent 45%, rgba(12, 31, 22, 0.75));
+}
+.screen-cover small { font-size: 20px; line-height: 20px; color: var(--cream); }
+.screen-cover:hover .btn { --face: var(--yellow-hi); }
+.screen-cover .btn { animation: bob 1.2s steps(2) infinite; }
+@keyframes bob { 50% { transform: translateY(calc(-2 * var(--u))); } }
+.screen-exit { position: absolute; right: calc(3 * var(--u)); bottom: calc(3 * var(--u)); font: inherit; color: var(--cream); background: #0d1f16; border: 0; padding: 0 calc(4 * var(--u)); border-radius: var(--u); box-shadow: 0 0 0 var(--u) var(--cream); cursor: pointer; }
+.screen-exit[hidden], .screen-cover[hidden] { display: none; }
+.hero > .signature { position: static; transform: none; margin-top: calc(14 * var(--u)); }
 
 /* The "CRAFTED BY / YASHISH" plate in the corner, as in the game. */
 .signature {
@@ -455,8 +457,11 @@ kbd { font: inherit; display: inline-block; padding: 0 calc(3 * var(--u)); line-
   .split { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
+  .screen { aspect-ratio: 3 / 4; }
+  .pill { border-radius: calc(3 * var(--u)); }
+  .pill .dot { display: none; }
+  .cta-row .btn { width: 100%; }
   .grid-3, .grid-2 { grid-template-columns: 1fr; }
-  .hero-cards { grid-template-columns: 1fr; }
   .black-court { grid-template-columns: 1fr; }
   .creator { grid-template-columns: 1fr; padding: calc(9 * var(--u)); }
   .signature { right: 50%; transform: translateX(50%); bottom: calc(8 * var(--u)); }
@@ -474,7 +479,6 @@ kbd { font: inherit; display: inline-block; padding: 0 calc(3 * var(--u)); line-
   .brick { min-width: 0; }
   .brick p { white-space: normal; }
   .brick { flex-direction: column; align-items: flex-start; }
-  .card-text b { font-size: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -174,17 +174,25 @@
             <li class="panel"><span class="num">4</span><div><h3>A FAIR WINNER</h3><p>The server checks every score brick by brick. Then: rematch!</p></div></li>
           </ol>
 
-          <div class="panel versus" aria-label="Example match">
-            <div class="vs-head"><span class="live"><i></i>LIVE MATCH</span><span>COURT 4</span></div>
-            <div class="vs-row">
-              <div class="vs-player"><span class="avatar a1">Y</span><div><b>YASHISH</b><span class="hearts">♥ ♥ ♥</span></div></div>
-              <strong class="vs-score">4820</strong>
+          <div class="panel versus" aria-label="A demo match: two players, each on their own court, playing at the same time">
+            <div class="vs-head">
+              <span class="live"><i></i>LIVE MATCH</span>
+              <span class="vs-clock" id="vs-clock">1:00</span>
             </div>
-            <div class="vs-bar"><span style="--w: 58%"></span></div>
-            <div class="vs-row">
-              <div class="vs-player"><span class="avatar a2">R</span><div><b>RIVAL</b><span class="hearts">♥ ♥ <span class="lost">♥</span></span></div></div>
-              <strong class="vs-score">3510</strong>
+            <div class="vs-sides">
+              <div class="vs-side" data-side="0">
+                <div class="vs-tag"><span class="avatar a1">Y</span><div><b>YASHISH</b><span class="hearts"></span></div></div>
+                <canvas class="vs-court" width="100" height="84" aria-hidden="true"></canvas>
+                <div class="vs-meta"><span class="vs-score">0</span><span class="vs-court-n">COURT 1</span></div>
+              </div>
+              <div class="vs-side" data-side="1">
+                <div class="vs-tag"><span class="avatar a2">R</span><div><b>RIVAL</b><span class="hearts"></span></div></div>
+                <canvas class="vs-court" width="100" height="84" aria-hidden="true"></canvas>
+                <div class="vs-meta"><span class="vs-score">0</span><span class="vs-court-n">COURT 1</span></div>
+              </div>
             </div>
+            <div class="vs-bar" aria-hidden="true"><span style="--w: 50%"></span></div>
+            <ol class="vs-feed" id="vs-feed" aria-hidden="true"></ol>
             <div class="vs-foot"><span>…/GAME/?JOIN=••••</span><span class="synced">SYNCED</span></div>
             <a class="btn btn-yellow" href="../">START A MATCH ▸</a>
           </div>
@@ -243,7 +251,7 @@
       <!-- Final call -->
       <section class="final">
         <canvas id="final-scene" aria-hidden="true"></canvas>
-        <div class="final-ui">
+        <div class="final-ui panel">
           <h2 class="px-serif" data-lines="YOUR COURT IS READY." data-shadow="#7a2420">Your court is ready.</h2>
           <p>NO DOWNLOAD · NO SIGN-UP · FREE ON DESKTOP &amp; MOBILE</p>
           <a class="btn btn-yellow btn-lg" href="../">PLAY THE COURT ▸</a>

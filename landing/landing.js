@@ -4,8 +4,8 @@
 // sprites (js/gfx.js). The leaderboard is read with the game's own reader
 // (js/remote.js), so it is the same board the game shows.
 
-import { W, H, ctx, PAL, initCanvas, setSize, setTarget, makeLayer, rect, serif, serifW, icon, clamp, easeOut } from '../js/gfx.js';
-import { P, setCam, buildLayers, drawScene, setTheme, drawThemePreview, drawBlock, drawBall, drawShadow } from '../js/scene.js';
+import { W, H, ctx, PAL, initCanvas, setSize, setTarget, makeLayer, rect, text, serif, serifW, icon, clamp, easeOut } from '../js/gfx.js';
+import { P, MAT, setCam, buildLayers, drawScene, setTheme, drawThemePreview, drawBlock, drawBall, drawShadow } from '../js/scene.js';
 import { COUNTRIES, getCourtTheme } from '../js/themes.js';
 import { fetchTopScores } from '../js/remote.js';
 import { onlineEnabled } from '../js/config.js';
@@ -322,19 +322,297 @@ function reveal() {
   els.forEach((el) => { el.classList.add('reveal'); io.observe(el); });
 }
 
-// The match card: scores tick up like a live match.
+// The match card: a demo match, played live. Two players each get their own
+// court with the same start (same bricks, same serve), like a real match:
+// a synced countdown, scores and lives, tools, cleared courts, a feed of what
+// happened, and a winner. Then a rematch. Drawn with the game's painters.
 function versus() {
-  const bar = document.querySelector('.vs-bar span');
-  const scores = document.querySelectorAll('.vs-score');
-  if (!bar || reduced) return;
-  let a = 4820, b = 3510;
-  setInterval(() => {
-    a += [0, 10, 15, 30, 50][Math.floor(Math.random() * 5)];
-    b += [0, 10, 15, 30, 50][Math.floor(Math.random() * 5)];
-    scores[0].textContent = a;
-    scores[1].textContent = b;
-    bar.style.setProperty('--w', ((a / (a + b)) * 100).toFixed(1) + '%');
-  }, 1400);
+  const card = document.querySelector('.versus');
+  if (!card) return;
+  const sides = [...card.querySelectorAll('.vs-side')];
+  const bar = card.querySelector('.vs-bar span');
+  const feed = document.getElementById('vs-feed');
+  const clockEl = document.getElementById('vs-clock');
+  const CW = 100, CH = 84;
+  const COLS = 7, ROWS = 4, BW = 12, BH = 5, GAP = 1;
+  const BX = Math.round((CW - (COLS * (BW + GAP) - GAP)) / 2), BY = 9;
+  const PY = CH - 8;
+  const MATCH = 60; // seconds on the match clock
+  const LAYOUTS = ['SHHLLHHS', 'TLTTTTLT', 'HTLHHLTH', 'TTLTTLTT', 'LHTSSTHL', 'TLHTTHLT'];
+  const PTS = { T: 10, L: 15, H: 30, S: 50 };
+  const HP = { T: 1, L: 1, H: 2, S: 3 };
+  const court = look.courtPalette;
+
+  let seed = 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  const players = [
+    { name: 'YASHISH', skill: 0.95, el: sides[0] },
+    { name: 'RIVAL', skill: 0.93, el: sides[1] },
+  ];
+  players.forEach((p) => {
+    p.ctx = p.el.querySelector('canvas').getContext('2d');
+    p.scoreEl = p.el.querySelector('.vs-score');
+    p.heartsEl = p.el.querySelector('.hearts');
+    p.courtEl = p.el.querySelector('.vs-court-n');
+  });
+
+  let phase = 'count'; // count -> play -> over
+  let phaseT = 0;
+  let clock = MATCH;
+  let shown = {};
+
+  function bricksFor(n) {
+    const out = [];
+    for (let r = 0; r < ROWS; r++) {
+      const row = LAYOUTS[(n + r) % LAYOUTS.length];
+      for (let c = 0; c < COLS; c++) {
+        const k = row[c % row.length];
+        out.push({ x: BX + c * (BW + GAP), y: BY + r * (BH + GAP), k, hp: HP[k], flash: 0 });
+      }
+    }
+    return out;
+  }
+
+  function serve(p, x) {
+    const sp = 1.05 + p.court * 0.07;
+    p.balls = [{ x, y: PY - 4, vx: sp * 0.55, vy: -sp }];
+  }
+
+  function reset() {
+    seed = 20261130 + Math.floor(Math.random() * 1000);
+    phase = 'count';
+    phaseT = 0;
+    clock = MATCH;
+    feed.replaceChildren();
+    players.forEach((p) => {
+      Object.assign(p, { score: 0, lives: 3, court: 1, combo: 0, out: false, px: CW / 2, wide: 0, smash: 0, shield: false, drops: [], sparks: [], banner: null, bannerT: 0, result: null });
+      p.bricks = bricksFor(1);
+      serve(p, CW / 2);
+    });
+    shown = {};
+  }
+
+  function say(text, who) {
+    const li = document.createElement('li');
+    if (who != null) li.append(Object.assign(document.createElement('b'), { className: 'p' + who, textContent: players[who].name + ' ' }));
+    li.append(text);
+    feed.prepend(li);
+    while (feed.children.length > 3) feed.lastChild.remove();
+  }
+
+  function bannerOn(p, text) {
+    p.banner = text;
+    p.bannerT = 1.4;
+  }
+
+  function step(p, i) {
+    if (p.out) return;
+    p.wide = Math.max(0, p.wide - 1 / 60);
+    p.smash = Math.max(0, p.smash - 1 / 60);
+    p.bannerT = Math.max(0, p.bannerT - 1 / 60);
+    const hw = p.wide > 0 ? 13 : 8;
+    // The racket chases the lowest ball coming down; now and then it misjudges.
+    const target = p.balls.filter((b) => b.vy > 0).sort((a, b) => b.y - a.y)[0] || p.balls[0];
+    // Each time a ball starts down, decide once whether this return is missed.
+    for (const b of p.balls) {
+      if (b.vy < 0) b.rolled = false;
+      else if (!b.rolled) { b.rolled = true; b.miss = rnd() < (1 - p.skill) * 1.4; }
+    }
+    const late = target && target.miss && target.y > PY - 26;
+    const aim = target ? target.x + (late ? (target.x < CW / 2 ? 24 : -24) : 0) : CW / 2;
+    p.px += clamp(aim - p.px, -1.9, 1.9);
+    p.px = clamp(p.px, hw + 2, CW - hw - 2);
+
+    for (const b of p.balls) {
+      b.x += b.vx;
+      b.y += b.vy;
+      if (b.x < 3 || b.x > CW - 3) { b.vx *= -1; b.x = clamp(b.x, 3, CW - 3); }
+      if (b.y < 3) b.vy = Math.abs(b.vy);
+      if (b.vy > 0 && b.y >= PY - 2 && b.y <= PY + 2 && Math.abs(b.x - p.px) <= hw + 1) {
+        const off = (b.x - p.px) / hw;
+        const sp = Math.min(2.2, Math.hypot(b.vx, b.vy) * 1.03);
+        b.vx = Math.sin(off * 1.05) * sp;
+        b.vy = -Math.cos(off * 1.05) * sp;
+        if (Math.abs(b.vx) < 0.3) b.vx = b.vx < 0 ? -0.35 : 0.35;
+        if (p.combo >= 3) say(`COMBO ×${Math.min(3, 1 + Math.floor(p.combo / 3))}!`, i);
+        p.combo = 0;
+      }
+      for (const k of p.bricks) {
+        if (k.hp <= 0 || b.x < k.x - 1 || b.x > k.x + BW + 1 || b.y < k.y - 1 || b.y > k.y + BH + 1) continue;
+        if (!p.smash) {
+          if (Math.abs(b.y - (k.y + BH / 2)) * BW > Math.abs(b.x - (k.x + BW / 2)) * BH) b.vy *= -1;
+          else b.vx *= -1;
+        }
+        k.hp = p.smash ? 0 : k.hp - 1;
+        k.flash = 6;
+        if (k.hp <= 0) {
+          p.combo++;
+          p.score += PTS[k.k] * Math.min(3, 1 + Math.floor(p.combo / 3));
+          for (let n = 0; n < 5; n++) p.sparks.push({ x: b.x, y: b.y, vx: (rnd() - 0.5) * 2, vy: (rnd() - 0.8) * 1.6, t: 20, c: MAT[k.k].hi });
+          if (rnd() < 0.09) p.drops.push({ x: k.x + BW / 2, y: k.y + BH, kind: ['multiball', 'expand', 'smash', 'shield'][Math.floor(rnd() * 4)] });
+        }
+        break;
+      }
+    }
+    // Tools fall; catch them with the racket.
+    p.drops = p.drops.filter((d) => {
+      d.y += 0.45;
+      if (d.y >= PY - 3 && d.y <= PY + 2 && Math.abs(d.x - p.px) <= hw + 3) {
+        if (d.kind === 'multiball') {
+          const b = p.balls[0];
+          if (b) p.balls.push({ ...b, vx: -b.vx }, { ...b, vx: b.vx * 0.4, vy: -Math.abs(b.vy) });
+          say('CAUGHT MULTIBALL!', i);
+        } else if (d.kind === 'expand') { p.wide = 8; say('CAUGHT EXPAND', i); }
+        else if (d.kind === 'smash') { p.smash = 5; say('SMASH! THROUGH EVERYTHING', i); }
+        else { p.shield = true; say('CAUGHT A SHIELD', i); }
+        bannerOn(p, d.kind.toUpperCase());
+        return false;
+      }
+      return d.y < CH + 4;
+    });
+    // Lost balls.
+    const before = p.balls.length;
+    p.balls = p.balls.filter((b) => {
+      if (b.y < CH + 3) return true;
+      if (p.shield) { p.shield = false; b.vy = -Math.abs(b.vy); b.y = CH - 2; say('SAVED BY THE SHIELD', i); return true; }
+      return false;
+    });
+    if (before && !p.balls.length) {
+      p.lives--;
+      p.combo = 0;
+      if (p.lives <= 0) {
+        p.out = true;
+        say('IS OUT OF LIVES', i);
+        bannerOn(p, 'OUT!');
+      } else {
+        say('LOST A BALL', i);
+        bannerOn(p, 'OOPS!');
+        serve(p, p.px);
+      }
+    }
+    // A cleared court: on to the next one, a little faster.
+    if (p.bricks.every((k) => k.hp <= 0)) {
+      p.score += 100 * p.lives;
+      say(`CLEARED COURT ${p.court}!`, i);
+      p.court++;
+      p.bricks = bricksFor(p.court);
+      p.drops = [];
+      bannerOn(p, 'COURT ' + p.court);
+      serve(p, p.px);
+    }
+    p.sparks = p.sparks.filter((s) => { s.x += s.vx; s.y += s.vy; s.vy += 0.06; return --s.t > 0; });
+  }
+
+  function draw(p, i, overlay) {
+    setTarget(p.ctx);
+    try {
+      for (let y = 0; y < CH; y++) rect(0, y, CW, 1, Math.floor(y / 6) % 2 ? court.alt : court.court);
+      rect(1, 0, 1, CH, court.lines);
+      rect(CW - 2, 0, 1, CH, court.lines);
+      rect(1, 0, CW - 2, 1, court.lines);
+      rect(Math.floor(CW / 2), 44, 1, CH - 44, court.lines);
+      rect(10, 44, CW - 20, 1, court.lines);
+      for (const k of p.bricks) {
+        if (k.hp <= 0) continue;
+        const m = MAT[k.k];
+        rect(k.x, k.y, BW, BH, k.flash-- > 0 ? '#ffffff' : m.top);
+        rect(k.x, k.y, BW, 1, m.hi);
+        rect(k.x, k.y + BH - 1, BW, 1, m.front);
+        if (k.hp < HP[k.k]) rect(k.x + 4, k.y + 2, 3, 1, m.lo);
+      }
+      for (const d of p.drops) {
+        rect(Math.round(d.x) - 4, Math.round(d.y) - 3, 9, 7, PAL.ink);
+        rect(Math.round(d.x) - 3, Math.round(d.y) - 2, 7, 5, PAL.yellow);
+      }
+      for (const s of p.sparks) rect(Math.round(s.x), Math.round(s.y), 1, 1, s.c);
+      if (p.shield) rect(3, CH - 3, CW - 6, 1, '#bfe8ff');
+      const hw = p.wide > 0 ? 13 : 8;
+      const px = Math.round(p.px);
+      rect(px - hw, PY, hw * 2, 3, '#0d0f12');
+      rect(px - hw + 1, PY, hw * 2 - 2, 1, '#4a505b');
+      rect(px - hw + 1, PY + 2, hw * 2 - 2, 1, p.wide > 0 ? PAL.yellowHi : PAL.yellow);
+      if (!p.out) for (const b of p.balls) drawBall(b.x, b.y, 2, p.smash > 0);
+      // Big words over the court: the countdown, a moment, the result.
+      const big = overlay || (p.bannerT > 0 ? p.banner : null);
+      if (big) {
+        if (overlay || p.out) {
+          ctx.globalAlpha = 0.55;
+          rect(0, 0, CW, CH, PAL.ink);
+          ctx.globalAlpha = 1;
+        }
+        if (/^\d$/.test(big) || big === 'GO!') serif(big, CW / 2, 30, 26, PAL.cream, { align: 'center', shadow: '#7a2420' });
+        else text(big, CW / 2, 38, big === 'WINS!' ? PAL.yellow : PAL.white, { align: 'center', shadow: PAL.ink });
+      }
+    } finally {
+      setTarget(null);
+    }
+  }
+
+  function updateDom() {
+    players.forEach((p) => {
+      if (shown['s' + p.name] !== p.score) { p.scoreEl.textContent = p.score; shown['s' + p.name] = p.score; }
+      const hearts = '♥'.repeat(Math.max(0, p.lives)) + '<span class="lost">' + '♥'.repeat(3 - Math.max(0, p.lives)) + '</span>';
+      if (shown['h' + p.name] !== hearts) { p.heartsEl.innerHTML = hearts; shown['h' + p.name] = hearts; }
+      const c = 'COURT ' + p.court;
+      if (shown['c' + p.name] !== c) { p.courtEl.textContent = c; shown['c' + p.name] = c; }
+    });
+    const [a, b] = players.map((p) => p.score);
+    bar.style.setProperty('--w', (a + b ? (a / (a + b)) * 100 : 50).toFixed(1) + '%');
+    const s = Math.ceil(clock);
+    const t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (clockEl.textContent !== t) clockEl.textContent = t;
+  }
+
+  function tick(dt) {
+    phaseT += dt;
+    if (phase === 'count') {
+      const n = 3 - Math.floor(phaseT / 0.7);
+      const label = n > 0 ? String(n) : 'GO!';
+      if (phaseT > 2.8) { phase = 'play'; phaseT = 0; say('THE SERVER STARTED THE MATCH'); }
+      players.forEach((p, i) => draw(p, i, label));
+    } else if (phase === 'play') {
+      clock = Math.max(0, clock - dt);
+      const steps = Math.round(dt * 60);
+      for (let k = 0; k < steps; k++) players.forEach(step);
+      if (clock <= 0 || players.every((p) => p.out)) {
+        phase = 'over';
+        phaseT = 0;
+        const w = players[0].score === players[1].score ? -1 : players[0].score > players[1].score ? 0 : 1;
+        players.forEach((p, i) => (p.result = w === -1 ? 'DRAW' : w === i ? 'WINS!' : 'GOOD GAME'));
+        say(w === -1 ? 'A DRAW! REMATCH?' : 'WINS THE MATCH! REMATCH?', w === -1 ? null : w);
+      }
+      players.forEach((p, i) => draw(p, i, null));
+    } else {
+      players.forEach((p, i) => draw(p, i, p.result));
+      if (phaseT > 3.5) reset();
+    }
+    updateDom();
+  }
+
+  reset();
+  if (reduced) {
+    // A still frame from the middle of a match.
+    phase = 'play';
+    for (let k = 0; k < 60 * 14; k++) players.forEach(step);
+    players.forEach((p, i) => draw(p, i, null));
+    updateDom();
+    return;
+  }
+  let on = false;
+  let last = 0;
+  function loop(now) {
+    if (!on) return;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+    last = now;
+    tick(dt);
+    requestAnimationFrame(loop);
+  }
+  new IntersectionObserver(([e]) => {
+    const was = on;
+    on = e.isIntersecting;
+    if (on && !was) { last = 0; requestAnimationFrame(loop); }
+  }).observe(card);
 }
 
 /* ---------------------------------------------------------------- start */

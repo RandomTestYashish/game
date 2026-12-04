@@ -11,10 +11,11 @@ import { ui, beginUI, region, hitTest, pill, ghost, card, tile, cardArt, roundBt
 import { AudioSys, COURT_TRACKS, RUSH_TEMPO } from './audio.js';
 import { haptics } from './haptics.js';
 import { setupMultiplayer, openMultiplayer, bootMultiplayer, tickMultiplayer, drawOpponentHUD, onRunEnd, onCourtCleared, onPlayStarted, onPause, applyBroken, typing, typeChar, submitName, leaveMatch, openFriendsBoard, friendsOn, MP_SCREENS, MP_SCREEN_NAMES, mp } from './multiplayer.js';
-import { Save, BOARD_SIZE, cleanName } from './save.js';
+import { Save, LocalStore, BOARD_SIZE, cleanName } from './save.js';
 import { onlineEnabled } from './config.js';
 import { fetchTopScores, submitScore, nameTaken } from './remote.js';
 import { initAnalytics, track } from './analytics.js';
+import { isCrazy, crazy, initPlatform, loadingStart, loadingStop, happytime, setGameplay, CrazyStore } from './platform.js';
 import { shareScore, ordinal } from './share.js';
 import { blast as fxBlast, tornado as fxTornado, bigBreak, pop as fxPop, updateFx, drawFx, drawFxScreen, quakeOffset, clearFx } from './fx.js';
 
@@ -24,7 +25,7 @@ const ARIA = canvas.getAttribute('aria-label');
 const say = (label) => canvas.getAttribute('aria-label') !== label && canvas.setAttribute('aria-label', label);
 initCanvas(canvas);
 
-const save = new Save();
+const save = new Save(isCrazy ? new CrazyStore(new LocalStore()) : undefined);
 haptics.on = save.data.settings.haptics;
 const audio = new AudioSys(save.data.settings);
 const debug = new URLSearchParams(location.search).has('debug');
@@ -154,6 +155,7 @@ function onGameEvent(type, arg, info) {
     fxBlast(info);
     crowdCheer(2);
   }
+  if (type === 'win' || type === 'tornado') happytime();
   if (type === 'tornado') {
     fxTornado(info);
     fxPop('TORNADO!', true);
@@ -708,6 +710,8 @@ function update(dt) {
 
   const g = S.game;
   if (g && !GAME_SCREENS.has(S.next || S.screen) && S.gameVis <= 0) S.game = null;
+  // CrazyGames: gameplayStart while a court is played, gameplayStop on any break.
+  setGameplay(!!g && S.screen === 'play' && !S.overlay && !S.leaving && !S.ending && (g.state === 'play' || g.state === 'serve'));
 
   // Camera truck: follows the paddle in play, idles gently in the menus.
   const inPlay = g && (S.screen === 'play' || S.screen === 'countdown');
@@ -810,7 +814,7 @@ function trackPlace(dt) {
 function drawPlace() {
   const p = S.place;
   const g = S.game;
-  if (!p || !g) return;
+  if (!p || !g || isCrazy) return; // the CrazyGames build has no shared board to place against
   const n = p.ahead + 1;
   const label = n <= BOARD_SIZE ? ordinal(n) + ' PLACE' : p.rows[BOARD_SIZE - 1].score - g.score + 1 + ' TO TOP ' + BOARD_SIZE;
   const w = textW(label) + 12;
@@ -1183,8 +1187,17 @@ const SCREENS = {
     // short ones bring everything up over the brick pyramid.
     const L = titleLayout();
     const lift = Math.round((1 - k) * 8);
-    card('play', 'THE RALLY', null, L.a.x, L.a.y + lift, L.cw, L.ch, play, { t: S.time, art: cardArt.ball });
-    card('multiplayer', 'MULTIPLAYER', null, L.b.x, L.b.y + lift, L.cw, L.ch, openMultiplayer, { style: 'dark', t: S.time + 1.2, art: cardArt.rackets });
+    if (isCrazy) {
+      // CrazyGames: no Multiplayer card (it returns later through the CrazyGames
+      // SDK): The Rally takes the whole row on wide screens, and the button row
+      // moves up into the second card's place on phones.
+      const wideRow = L.a.y === L.b.y;
+      card('play', 'THE RALLY', null, L.a.x, L.a.y + lift, wideRow ? L.cw * 2 + 8 : L.cw, L.ch, play, { t: S.time, art: cardArt.ball });
+      if (!wideRow) L.row.y = L.b.y + 4;
+    } else {
+      card('play', 'THE RALLY', null, L.a.x, L.a.y + lift, L.cw, L.ch, play, { t: S.time, art: cardArt.ball });
+      card('multiplayer', 'MULTIPLAYER', null, L.b.x, L.b.y + lift, L.cw, L.ch, openMultiplayer, { style: 'dark', t: S.time + 1.2, art: cardArt.rackets });
+    }
     const bw = L.bw;
     const scores = () => {
       S.board = { rank: -1, fromRun: false };
@@ -1569,14 +1582,16 @@ const SCREENS = {
       // Tabs: GLOBAL is this board (The Rally, everyone); FRIENDS is multiplayer's.
       const tabW = Math.floor((w - 30) / 2);
       const tabY = y + 33;
-      rrect(W / 2 - 3 - tabW - 1, tabY - 1, tabW + 2, 17, 5, PAL.ink);
-      rrect(W / 2 - 3 - tabW, tabY + 1, tabW, 15, 4, PAL.yellowLo);
-      rrect(W / 2 - 3 - tabW, tabY, tabW, 14, 4, PAL.yellow);
-      globe(W / 2 - 3 - tabW + 8, tabY + 1);
-      text(online ? 'GLOBAL' : 'THIS DEVICE', W / 2 - 3 - tabW / 2 + 7, tabY + 4, PAL.ink, { align: 'center', sp: 1 });
+      // The CrazyGames build has one board (this device) and no FRIENDS tab: its tab sits centred.
+      const tabX = isCrazy ? Math.round(W / 2 - tabW / 2) : W / 2 - 3 - tabW;
+      rrect(tabX - 1, tabY - 1, tabW + 2, 17, 5, PAL.ink);
+      rrect(tabX, tabY + 1, tabW, 15, 4, PAL.yellowLo);
+      rrect(tabX, tabY, tabW, 14, 4, PAL.yellow);
+      globe(tabX + 8, tabY + 1);
+      text(online ? 'GLOBAL' : 'THIS DEVICE', tabX + tabW / 2 + 7, tabY + 4, PAL.ink, { align: 'center', sp: 1 });
       // FRIENDS: the multiplayer friends board (wins against friends), a
       // separate board from this one; until multiplayer is on, it says so.
-      ghost('friends', 'FRIENDS', W / 2 + 3 + tabW / 2, tabY, tabW, 14, () => {
+      if (!isCrazy) ghost('friends', 'FRIENDS', W / 2 + 3 + tabW / 2, tabY, tabW, 14, () => {
         track('friends_tab_clicked');
         if (friendsOn()) return openFriendsBoard('scores');
         s.note = 'FRIENDS BOARD COMING SOON';
@@ -1696,7 +1711,7 @@ const SCREENS = {
       }
       infoBox(x + 8, infoY, w - 16, online, online, L.min);
       // The buttons: HOME, SHARE (outlined in gold, a call to action), PLAY AGAIN.
-      const canShare = S.board.fromRun && S.run && S.run.score > 0;
+      const canShare = !isCrazy && S.board.fromRun && S.run && S.run.score > 0;
       if (S.board.fromRun) {
         const hw = 48;
         const sw = canShare ? 60 : 0;
@@ -2328,6 +2343,8 @@ for (const type of ['touchend', 'click']) window.addEventListener(type, () => au
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // CrazyGames: Escape leaves fullscreen there, so the game leaves it alone (P pauses).
+  if (isCrazy && k === 'escape') return;
   audio.unlock();
   if (S.overlay === 'rules' && (k === 'arrowleft' || k === 'arrowright')) {
     turnRules(k === 'arrowleft' ? -1 : 1);
@@ -2457,14 +2474,23 @@ setupMultiplayer({ S, go, audio, haptics, track, save, courtTheme, startMatchGam
 if (debug) window.__mp = mp;
 
 async function boot() {
+  loadingStart();
   resize();
   requestAnimationFrame(frame);
   canvas.dataset.ready = '1';
   const fallback = document.getElementById('fallback');
   if (fallback) fallback.hidden = true;
+  await initPlatform(); // CrazyGames only: the SDK (its save, mute setting and events)
+  if (isCrazy) {
+    audio.forceMute = crazy.muted;
+    crazy.onMute = (m) => {
+      audio.forceMute = m;
+      audio.apply();
+    };
+  }
   await save.init();
   initAnalytics();
-  S.bootTo = bootMultiplayer(); // an invite link, or a match to rejoin after a refresh
+  S.bootTo = isCrazy ? null : bootMultiplayer(); // an invite link, or a match to rejoin after a refresh
   // Each visit opens on a different country than the last one (Automatic
   // theme only; a country picked in Pause stays picked).
   // Kept apart from the save, so a first visit does not create one.
@@ -2484,8 +2510,9 @@ async function boot() {
   }
   audio.settings = save.data.settings;
   S.ready = true;
+  loadingStop();
 }
 
-if (debug) window.__court = { S, P, save, audio, haptics, setSetting, ui, LEVELS, go, beginRun, proj, size: () => [W, H], onlineEnabled, getCourtTheme, currentTheme };
+if (debug) window.__court = { S, P, save, audio, haptics, setSetting, ui, LEVELS, go, beginRun, proj, size: () => [W, H], onlineEnabled, getCourtTheme, currentTheme, crazy };
 
 boot();

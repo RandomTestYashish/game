@@ -156,6 +156,7 @@ export function deployment() {
   if (h.endsWith('.vercel.app')) return 'vercel';
   if (p.startsWith('/game-code-2/')) return 'test';
   if (p.startsWith('/game-3/')) return 'test3';
+  if (p.startsWith('/game-crazygames/')) return 'test_cg'; // the CrazyGames v2 test link
   if (p.startsWith('/game-preview/')) return 'preview';
   if (p.startsWith('/game/')) return 'production';
   if (h === 'www.thecourt.games' || h === 'thecourt.games') return 'production'; // the live domain (Vercel)

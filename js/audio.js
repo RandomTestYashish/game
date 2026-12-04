@@ -274,7 +274,7 @@ export class AudioSys {
     if (!this.ac) return;
     const s = this.settings;
     const t = this.ac.currentTime;
-    this.master.gain.setTargetAtTime(s.muted ? 0 : 1, t, 0.02);
+    this.master.gain.setTargetAtTime(s.muted || this.forceMute ? 0 : 1, t, 0.02);
     this.musicG.gain.setTargetAtTime(s.music * 0.5, t, 0.02);
     this.sfxG.gain.setTargetAtTime(s.sfx * 0.6, t, 0.02);
     if (this.silent && s.muted) this.silent.pause();
@@ -348,7 +348,7 @@ export class AudioSys {
   }
 
   sfx(name, arg, info) {
-    if (!this.ac || this.settings.muted || this.settings.sfx <= 0 || this.ac.state !== 'running') return;
+    if (!this.ac || this.settings.muted || this.forceMute || this.settings.sfx <= 0 || this.ac.state !== 'running') return;
     const T = (f, d, w, v, o) => this.tone(f, d, w, v, o);
     // Where on the court it happened, for the crowd to come from that side.
     const pan = info && info.x != null ? (info.x / 200) * 1.6 - 0.8 : 0;

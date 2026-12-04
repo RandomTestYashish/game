@@ -4,6 +4,7 @@
 import { BLOCKS, TOOLS, TOOL_TIME, START_LIVES, MAX_BALLS, MAX_DROPS, RUSH_AT, LIFE_BONUS, COMBO_STEP, COMBO_CAP, SPEED_UP, SPEED_CAP, comboMult, brickPoints } from './game.js';
 import { COUNT } from './levels.js';
 import { BOARD_SIZE } from './save.js';
+import { isCrazy } from './platform.js';
 
 const BRICK_NAMES = { T: 'TERRACOTTA', L: 'LIMESTONE', H: 'HEDGE', S: 'SLATE' };
 const TOOL_TEXT = {
@@ -105,7 +106,7 @@ export function sections() {
       cards: [
         { title: 'MOUSE', lines: ['MOVE TO STEER. CLICK TO SERVE.'] },
         { title: 'TOUCH', lines: ['DRAG ANYWHERE TO STEER. TAP TO SERVE.'] },
-        { title: 'KEYBOARD', lines: ['ARROWS OR A AND D TO STEER. SPACE OR ENTER TO SERVE.', 'P OR ESC PAUSES. M MUTES.', 'IN MENUS: ENTER CONFIRMS, ESC GOES BACK.'] },
+        { title: 'KEYBOARD', lines: ['ARROWS OR A AND D TO STEER. SPACE OR ENTER TO SERVE.', isCrazy ? 'P PAUSES. M MUTES.' : 'P OR ESC PAUSES. M MUTES.', isCrazy ? 'IN MENUS: ENTER CONFIRMS, P GOES BACK.' : 'IN MENUS: ENTER CONFIRMS, ESC GOES BACK.'] },
         { title: 'AUTO PAUSE', lines: ['THE GAME PAUSES ITSELF WHEN YOU LEAVE THE TAB.'] },
       ],
       tip: 'ON A PHONE YOUR THUMB NEED NOT COVER THE PADDLE: DRAG ANYWHERE.',

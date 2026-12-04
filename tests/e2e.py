@@ -816,6 +816,20 @@ def rules_menu(d, where, tap=False):
     """Open How to Play from the current screen, visit every section, close it."""
     press = d.tap if tap else d.click
     press("rules")
+    if where == "pause":
+        # The pause menu opens the animated demos; ALL RULES leads to the tabs.
+        d.wait("__court.S.overlay==='howto' && __court.S.overlayT>=1")
+        pages = []
+        for i in range(8):
+            time.sleep(0.4)
+            pages.append(d.ev("__court.S.howto.page"))
+            d.shot(f"howto-{where}-{i + 1}")
+            press("next")
+        check(f"{where}: How to Play plays all 8 demo pages", pages == list(range(8)), pages)
+        d.wait("__court.S.overlayT<=0")
+        press("rules")
+        d.wait("__court.S.overlay==='howto' && __court.S.overlayT>=1")
+        press("allrules")
     d.wait("__court.S.overlay==='rules' && __court.S.overlayT>=1")
     ids = d.ev("__court.ui.regions.map(r=>r.id).join()")
     check(f"{where}: How to Play opens and blocks the screen behind it", ids == "tab0,tab1,tab2,tab3,tab4,done", ids)
@@ -1023,6 +1037,14 @@ def first_time(browser, url):
     check("new user: no save yet, not onboarded", d.saved() is None and d.ev("__court.save.data.onboarded") is False)
     d.click("play")
     d.screen("intro", 0.3)
+    # First How to Play pages 1-3 (animated demos), then the guided rally.
+    d.wait("__court.S.overlay==='howto' && __court.S.overlayT>=1", 15000)
+    h = d.ev("[__court.S.howto.first, __court.S.howto.n, __court.ui.regions.map(r=>r.id).join()]")
+    check("new user: How to Play pages 1-3 come first, skippable", h[0] is True and h[1] == 3 and "skiphow" in h[2] and "next" in h[2], h)
+    d.shot("ftue-0-howto")
+    for i in range(3):
+        d.click("next")
+        time.sleep(0.25)
     d.wait("__court.S.screen==='countdown' || __court.S.screen==='courts' || __court.S.screen==='tools'", 15000)
     check("new user: Play goes intro -> court 1, skipping courts and tools", d.ev("__court.S.screen") == "countdown" and d.ev("__court.S.level") == 0)
     d.screen("play", 0.4)
@@ -1039,7 +1061,9 @@ def first_time(browser, url):
     d.shot("ftue-2-serve")
     pg.keyboard.press("Space")
     time.sleep(0.2)
-    check("new user: serving advances to the 'break' hint", d.ev("__court.S.game.state") == "play" and d.ev("__court.S.coach.step") == "break")
+    check("new user: serving starts the Power Shot lesson", d.ev("__court.S.game.state") == "play" and d.ev("__court.S.coach.step") == "smash")
+    d.wait("__court.S.coach && __court.S.coach.step!=='smash'", 15000)
+    check("new user: the Power Shot lesson ends within 10 seconds", d.ev("['blasted','break','idle','tool','lost'].includes(__court.S.coach.step)"), d.ev("__court.S.coach.step"))
     pg.evaluate(BOT)
     d.ev("__court.S.timeScale=2; __bot.on=true")
     d.wait("__court.S.coach && __court.S.coach.step==='tool'", 60000)

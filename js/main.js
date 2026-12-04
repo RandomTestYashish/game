@@ -17,6 +17,7 @@ import { fetchTopScores, submitScore, nameTaken } from './remote.js';
 import { initAnalytics, track } from './analytics.js';
 import { ALL as LOOKS, grant, earned, needs, progressOf, ballSkin, trailSkin, paddleSkin, paintBall } from './cosmetics.js';
 import { isBlackCourt } from './themes.js';
+import { PAGES as HOWTO, updateHowTo, drawHowTo, howToLines } from './howto.js';
 import { isCrazy, crazy, initPlatform, loadingStart, loadingStop, happytime, setGameplay, CrazyStore } from './platform.js';
 import { shareScore, ordinal } from './share.js';
 import { blast as fxBlast, tornado as fxTornado, bigBreak, pop as fxPop, updateFx, drawFx, drawFxScreen, quakeOffset, clearFx } from './fx.js';
@@ -335,7 +336,7 @@ function quitRun() {
 
 function afterIntro() {
   if (save.data.onboarded) go('courts');
-  else firstRally();
+  else if (S.overlay !== 'howto') openHowTo(true); // pages 1-3, then the guided first rally (the intro's timer calls this every frame)
 }
 
 function firstRally() {
@@ -361,7 +362,12 @@ function coachEvent(type) {
     c.step = step;
     c.t = 0;
   };
-  if (type === 'serve') to(c.step === 'lost' ? 'idle' : c.step === 'move' || c.step === 'serve' ? 'break' : c.step);
+  if (type === 'serve') to(c.step === 'lost' ? 'idle' : c.step === 'move' || c.step === 'serve' ? (c.smashed ? 'break' : 'smash') : c.step);
+  else if (type === 'perfect' && c.step === 'smash') {
+    c.smashed = true;
+    to('blasted');
+  }
+  else if (type === 'drop' && !c.toolSeen && (c.step === 'smash' || c.step === 'blasted')) c.toolPending = true; // after the lesson
   else if (type === 'drop' && !c.toolSeen) {
     c.toolSeen = true;
     to('tool');
@@ -377,6 +383,8 @@ function coachText() {
     break: 'KEEP THE BALL UP. CLEAR EVERY BLOCK.',
     tool: 'A TOOL IS FALLING. CATCH IT!',
     caught: 'WIDER PADDLE FOR A WHILE',
+    smash: S.touch ? 'TAP JUST AS THE BALL REACHES YOU' : 'PRESS SPACE JUST AS THE BALL REACHES YOU',
+    blasted: 'POWER SHOT! IT BLASTS THE BRICKS',
     lost: 'BALL LOST. ' + serve,
   }[S.coach.step];
 }
@@ -678,6 +686,25 @@ function closeRules() {
   S.overlay = false;
 }
 
+// How to Play: the animated demos (js/howto.js). first: a new player's pages
+// 1-3, which lead into the guided first rally.
+function openHowTo(first = false) {
+  track('screen_viewed', { screen: first ? 'how_to_play_first' : 'how_to_play' });
+  S.howto = { page: 0, first, n: first ? 3 : HOWTO.length };
+  S.overlay = S.overlayKind = 'howto';
+}
+
+function closeHowTo() {
+  S.overlay = false;
+  if (S.howto && S.howto.first) firstRally();
+}
+
+function turnHowTo(d) {
+  const h = S.howto;
+  if (h.first && d > 0 && h.page === h.n - 1) return closeHowTo();
+  h.page = (h.page + d + h.n) % h.n;
+}
+
 function turnRules(d) {
   S.rulesTab = (S.rulesTab + d + sections().length) % sections().length;
 }
@@ -703,6 +730,7 @@ function toggleMute() {
 function update(dt) {
   S.time += dt;
   S.t += dt;
+  if (S.overlayKind === 'howto' && S.overlayT > 0) updateHowTo(Math.min(dt, 0.05), S.howto.page);
   tickMultiplayer();
 
   if (S.leaving) {
@@ -751,6 +779,11 @@ function update(dt) {
   // MATCH POINT: a moment of slow motion, easing back to full speed by 1.5 s.
   if (S.matchPt != null && S.time - S.matchPt < 1.5) slow = Math.min(slow, 0.45 + 0.55 * easeInOut(clamp((S.time - S.matchPt - 0.6) / 0.9, 0, 1)));
   if (!g.looks) applyLooks(g);
+  // First rally, the Power Shot lesson: the ball slows as it reaches the paddle.
+  if (S.coach && S.coach.step === 'smash' && S.screen === 'play') {
+    const b = g.balls[0];
+    if (b && !b.stuck && b.vy > 0 && b.y > g.paddle.y - 55) slow = Math.min(slow, 0.35);
+  }
   g.update(dt * slow, steer ? (S.right ? 1 : 0) - (S.left ? 1 : 0) : 0);
 
   if (S.screen === 'countdown' && !S.leaving) {
@@ -778,6 +811,13 @@ function update(dt) {
     if (c.lastX !== null) c.moved += Math.abs(g.paddle.x - c.lastX);
     c.lastX = g.paddle.x;
     if (c.step === 'move' && c.moved > 40) (c.step = 'serve'), (c.t = 0);
+    // The Power Shot lesson: a few seconds, then on with the rally either way.
+    if ((c.step === 'smash' && c.t > 8) || (c.step === 'blasted' && c.t > 2.2)) {
+      c.smashed = true;
+      c.step = c.toolPending && !c.toolSeen ? 'tool' : 'break';
+      if (c.step === 'tool') c.toolSeen = true;
+      c.t = 0;
+    }
     if ((c.step === 'break' && c.t > 4) || (c.step === 'tool' && c.t > 7) || (c.step === 'caught' && c.t > 2.5)) c.step = 'idle';
   }
 
@@ -1236,6 +1276,7 @@ const SCREENS = {
       if (L.tiles) tile(id, label, ic, cx, L.row.y + lift, bw, L.rh, fn);
       else ghost(id, label, cx, L.row.y + lift, bw, 17, fn, { sp: 1, icon: ic });
     });
+    ghost('howto', 'HOW TO PLAY', W - 50, 8 - lift, 86, 15, () => openHowTo(), { sp: 1 });
     drawSignature(k);
     ctx.globalAlpha = 1;
     S.primary = play;
@@ -1495,7 +1536,7 @@ const SCREENS = {
       ghost('restart', 'RESTART', W / 2, y + 76, 104, 15, () => beginRun(S.level));
       ghost('sound', 'SOUND', W / 2, y + 97, 104, 15, openSound);
       ghost('theme', 'THEME', W / 2, y + 118, 104, 15, openTheme);
-      ghost('rules', 'HOW TO PLAY', W / 2, y + 139, 104, 15, openRules);
+      ghost('rules', 'HOW TO PLAY', W / 2, y + 139, 104, 15, () => openHowTo());
       ghost('home', 'HOME', W / 2, y + 160, 104, 15, () => {
         quitRun();
         endRun('RALLY ENDED');
@@ -2239,6 +2280,7 @@ function draw() {
     beginUI();
     ui.live = S.overlay && S.overlayT >= 1;
     if (S.overlayKind === 'rules') drawRulesOverlay(S.overlayT);
+    else if (S.overlayKind === 'howto') drawHowToOverlay(S.overlayT);
     else if (S.overlayKind === 'theme') drawThemeOverlay(S.overlayT);
     else drawSoundOverlay(S.overlayT);
     ui.live = true;
@@ -2377,6 +2419,11 @@ window.addEventListener('keydown', (e) => {
   // CrazyGames: Escape leaves fullscreen there, so the game leaves it alone (P pauses).
   if (isCrazy && k === 'escape') return;
   audio.unlock();
+  if (S.overlay === 'howto' && (k === 'arrowleft' || k === 'arrowright')) {
+    turnHowTo(k === 'arrowleft' ? -1 : 1);
+    e.preventDefault();
+    return;
+  }
   if (S.overlay === 'rules' && (k === 'arrowleft' || k === 'arrowright')) {
     turnRules(k === 'arrowleft' ? -1 : 1);
     e.preventDefault();
@@ -2545,7 +2592,7 @@ async function boot() {
   loadingStop();
 }
 
-if (debug) window.__court = { S, P, save, audio, haptics, setSetting, ui, LEVELS, go, beginRun, proj, size: () => [W, H], onlineEnabled, getCourtTheme, currentTheme, crazy };
+if (debug) window.__court = { S, P, save, audio, haptics, setSetting, ui, LEVELS, go, beginRun, proj, size: () => [W, H], onlineEnabled, getCourtTheme, currentTheme, crazy, openHowTo };
 
 boot();
 
@@ -2685,4 +2732,43 @@ function drawLocker(k) {
   });
   S.primary = home;
   S.back = home;
+}
+
+// ---------------------------------------------------------------- how to play
+
+function drawHowToOverlay(k) {
+  ctx.globalAlpha = 0.55 * k;
+  rect(0, 0, W, H, '#06120c');
+  ctx.globalAlpha = 1;
+  checker(0, 0, W, H, 'rgba(6,18,12,' + (0.35 * k).toFixed(2) + ')');
+  const hs = S.howto;
+  const w = clamp(W - 12, 228, 300);
+  const h = Math.min(H - 12, 360);
+  const x = Math.round((W - w) / 2);
+  const y = Math.round((H - h) / 2);
+  const last = hs.page === hs.n - 1;
+  const next = () => (last ? closeHowTo() : turnHowTo(1));
+  panel(k, x, y, w, h, 'dark', () => {
+    blockTitle('HOW TO PLAY', W / 2, y + 11, 2);
+    // Page dots.
+    for (let i = 0; i < hs.n; i++) {
+      const dx = Math.round(W / 2 - (hs.n * 8) / 2 + i * 8 + 2);
+      rect(dx, y + 32, 4, 4, i === hs.page ? PAL.yellow : '#2f6b47');
+    }
+    const lines = howToLines(hs.page, S.touch, w - 24);
+    const textTop = y + h - 34 - lines.length * 10;
+    drawHowTo(hs.page, x + 10, y + 42, w - 20, textTop - y - 48, S.touch, S.time);
+    lines.forEach((l, i) => text(l, W / 2, textTop + i * 10, PAL.cream, { align: 'center', sp: 1 }));
+    const by = y + h - 24;
+    ghost('prev', '<', x + 26, by, 32, 17, () => turnHowTo(-1));
+    pill('next', last ? (hs.first ? 'PLAY' : 'DONE') : 'NEXT', W / 2, by, w < 260 ? 78 : 92, 17, next, { sp: 2 });
+    if (hs.first) ghost('skiphow', 'SKIP', x + w - 34, by, 48, 17, closeHowTo, { sp: 1 });
+    else
+      ghost('allrules', 'ALL RULES', x + w - 36, by, 56, 17, () => {
+        S.rulesTab = 0;
+        S.overlayKind = S.overlay = 'rules';
+      }, { sp: 0 });
+  });
+  S.primary = next;
+  S.back = closeHowTo;
 }

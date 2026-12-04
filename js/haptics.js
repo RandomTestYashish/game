@@ -28,6 +28,9 @@ export const HAPTICS = {
   win: [30, 40, 30, 40, 30, 40, 120],
   count: [8],
   go: [24],
+  perfect: [12, 20, 12], // a Power Shot
+  blast: [60, 30, 40], // the Blast lands
+  tornado: [30, 30, 30, 30, 30, 30, 80], // the Tornado's rumble
 };
 
 const vibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' ? navigator.vibrate.bind(navigator) : null;

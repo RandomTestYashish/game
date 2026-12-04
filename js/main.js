@@ -16,6 +16,7 @@ import { onlineEnabled } from './config.js';
 import { fetchTopScores, submitScore, nameTaken } from './remote.js';
 import { initAnalytics, track } from './analytics.js';
 import { shareScore, ordinal } from './share.js';
+import { blast as fxBlast, tornado as fxTornado, bigBreak, pop as fxPop, updateFx, drawFx, drawFxScreen, quakeOffset, clearFx } from './fx.js';
 
 const canvas = document.getElementById('court');
 // Screen readers get the canvas label; the theme screen describes its choice there.
@@ -147,6 +148,18 @@ function onGameEvent(type, arg, info) {
   audio.sfx(type, arg, info);
   buzz(type, arg, info);
   if (type === 'rush') S.rushAt = S.time;
+  // The Power Shot and what it does to the bricks (js/fx.js draws the bang).
+  if (type === 'perfect') fxPop(arg === 'tornado' ? 'SUPER SHOT!' : 'PERFECT!', arg === 'tornado');
+  if (type === 'blast') {
+    fxBlast(info);
+    crowdCheer(2);
+  }
+  if (type === 'tornado') {
+    fxTornado(info);
+    fxPop('TORNADO!', true);
+    crowdCheer(3);
+  }
+  if (type === 'break' && info && info.big > 1) bigBreak(info);
   if (type === 'win') S.cheer = { at: S.time }; // the finish: slow motion, flash, fireworks
   if ((type === 'break' || type === 'hit') && info) crowdPop(info, type === 'break' ? 1 : 0.7);
   if (type === 'break' && arg === WAVE_COMBO) startWave();
@@ -379,6 +392,7 @@ function lossDetails(g) {
 
 function startLevel(i, level, extra) {
   S.cleared = null;
+  clearFx();
   if (onlineEnabled() && !S.mpGame) loadOnline(); // fresh rows for the live place (reused for 30 s)
   S.level = clamp(i, 0, LEVELS.length - 1);
   const lv = level || (S.mpGame ? matchLevel(S.level) : LEVELS[S.level]);
@@ -703,6 +717,7 @@ function update(dt) {
 
   const frozen = S.overlay || S.screen === 'paused' || S.next === 'paused';
   if (frozen) return;
+  updateFx(dt, g);
   const steer = S.screen === 'play' || S.screen === 'countdown';
   // The last brick goes in slow motion for a moment.
   const slow = S.cheer && S.time - S.cheer.at < 0.35 ? 0.6 : 1; // a short, gentle slow-down at the finish
@@ -1403,7 +1418,7 @@ const SCREENS = {
       const p = proj(g.paddle.x, g.paddle.y);
       text(S.touch ? 'TAP TO SERVE' : 'CLICK OR SPACE TO SERVE', W / 2, p.y - 46, PAL.white, { align: 'center', shadow: PAL.ink });
     }
-    S.primary = () => g && g.launch();
+    S.primary = () => g && (g.state === 'serve' ? g.launch() : shotPress());
     S.back = pause;
   },
 
@@ -2118,7 +2133,8 @@ function draw() {
 
   const g = S.game;
   const shake = g && g.shake > 0 ? Math.round(Math.sin(S.time * 90) * g.shake * 8) : 0;
-  ctx.setTransform(1, 0, 0, 1, shake, 0);
+  const quake = quakeOffset(S.time);
+  ctx.setTransform(1, 0, 0, 1, shake + quake.x, quake.y);
   drawScene(S.time);
 
   if (S.titleVis > 0.01) drawPyramid(S.titleVis);
@@ -2126,6 +2142,7 @@ function draw() {
   if (g && S.gameVis > 0.01) {
     if (S.gameVis >= 1) {
       drawGame(g, S.time);
+      drawFx(g);
     } else {
       if (!gameLayer || gameLayer.canvas.height !== H || gameLayer.canvas.width !== W) gameLayer = makeLayer(W, H);
       gameLayer.clearRect(0, 0, W, H);
@@ -2145,6 +2162,7 @@ function draw() {
     if (S.mpGame) drawOpponentHUD();
     else drawPlace();
     drawRush(g);
+    drawFxScreen(proj(g.paddle.x, g.paddle.y).y);
   }
   drawCheer();
 
@@ -2181,13 +2199,34 @@ function toLogical(e) {
 
 const steering = () => (S.screen === 'play' || S.screen === 'countdown') && S.game && !S.overlay && !S.leaving;
 
+// The shot button: Space (or Enter / Up), a mouse click, or a tap. On a phone
+// a tap with a finger that does not then drag counts, and so does a second
+// finger while the first one steers.
+let shotPtr = null;
+function shotPress() {
+  if (S.screen !== 'play' || S.overlay || S.leaving || !S.game || S.ending) return false;
+  return S.game.press();
+}
+function shotRelease() {
+  if (S.game) S.game.release();
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   audio.unlock();
   S.touch = e.pointerType !== 'mouse';
   const p = toLogical(e);
   const r = hitTest(p.x, p.y);
+  if (ptr && ptr.id !== e.pointerId) {
+    // A second finger while the first steers: the shot button.
+    if (!r && steering()) {
+      shotPtr = e.pointerId;
+      shotPress();
+    }
+    return;
+  }
   ptr = { id: e.pointerId, x: p.x, moved: 0, t: S.time, region: r ? r.id : null };
+  if (!r && steering()) ptr.shot = shotPress();
   if (r) {
     ui.pressed = r.id;
     dragFresh = true;
@@ -2229,8 +2268,14 @@ canvas.addEventListener('pointermove', (e) => {
     g.movePaddleTo(unprojX(p.x, g.paddle.y));
   } else if (ptr) {
     // Touch steers relatively so a thumb never has to cover the paddle.
+    if (e.pointerId !== ptr.id) return;
     const dx = p.x - ptr.x;
     ptr.moved += Math.abs(dx);
+    if (ptr.shot && ptr.moved > 6) {
+      // It was a drag to steer, not a tap: no shot.
+      ptr.shot = false;
+      g.cancelPress();
+    }
     ptr.x = p.x;
     g.movePaddleTo(g.paddle.x + (dx / proj(0, g.paddle.y).s) * 1.3);
   }
@@ -2240,7 +2285,13 @@ function release(e, cancelled) {
   // Phones only allow sound to start when a touch ENDS, not when it begins,
   // so the audio is unlocked here as well as on pointerdown.
   if (!cancelled) audio.unlock();
-  if (!ptr) return;
+  if (e.pointerId === shotPtr) {
+    shotPtr = null;
+    shotRelease();
+    return;
+  }
+  if (!ptr || e.pointerId !== ptr.id) return;
+  if (ptr.shot) shotRelease();
   const p = toLogical(e);
   if (ptr.region) {
     const r = hitTest(p.x, p.y);
@@ -2318,6 +2369,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => {
   const k = e.key.toLowerCase();
+  if (k === ' ' || k === 'enter' || k === 'arrowup') shotRelease();
   if (k === 'arrowleft' || k === 'a') S.left = false;
   if (k === 'arrowright' || k === 'd') S.right = false;
 });

@@ -205,6 +205,18 @@ export class AudioSys {
       this.musicLift.connect(this.musicDuck);
       this.musicDuck.connect(this.master);
       this.sfxG.connect(this.master);
+      // The Power Shot's booms are layered and loud: they go through a limiter
+      // of their own (into the effects volume) so they hit hard without clipping.
+      this.bigG = this.ac.createGain();
+      this.bigG.gain.value = 0.9;
+      this.limit = this.ac.createDynamicsCompressor();
+      this.limit.threshold.value = -10;
+      this.limit.knee.value = 6;
+      this.limit.ratio.value = 12;
+      this.limit.attack.value = 0.002;
+      this.limit.release.value = 0.12;
+      this.bigG.connect(this.limit);
+      this.limit.connect(this.sfxG);
 
       this.master.connect(this.ac.destination);
       const len = this.ac.sampleRate * 0.5;
@@ -313,6 +325,28 @@ export class AudioSys {
     src.stop(t + dur + 0.02);
   }
 
+  // Noise through a filter that sweeps from one frequency to another.
+  sweep(dur, vol, from, to, o = {}) {
+    const t = (o.at ?? this.ac.currentTime) + (o.delay || 0);
+    const src = this.ac.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f = this.ac.createBiquadFilter();
+    f.type = o.type || 'bandpass';
+    f.Q.value = o.q ?? 1.4;
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + dur * 0.8);
+    const g = this.ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + (o.attack ?? dur * 0.45));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f);
+    f.connect(g);
+    g.connect(o.out || this.sfxG);
+    src.start(t);
+    src.stop(t + dur + 0.05);
+  }
+
   sfx(name, arg, info) {
     if (!this.ac || this.settings.muted || this.settings.sfx <= 0 || this.ac.state !== 'running') return;
     const T = (f, d, w, v, o) => this.tone(f, d, w, v, o);
@@ -344,6 +378,38 @@ export class AudioSys {
         this.noise(0.14, 0.3, 2600);
         break;
       }
+      // ---- the Power Shot
+      case 'perfect': {
+        // A sharp racket "crack": a bright click over a short high snap.
+        const out = this.bigG;
+        this.noise(0.05, 0.9, 5000, { type: 'highpass', out });
+        this.tone(1900, 0.06, 'square', 0.35, { to: 900, out });
+        this.tone(140, 0.08, 'triangle', 0.6, { to: 80, out });
+        break;
+      }
+      case 'blast': {
+        // A deep boom: a low thump, a noise crash, then crackle.
+        const out = this.bigG;
+        this.tone(120, 0.45, 'sine', 1, { to: 32, out });
+        this.tone(60, 0.5, 'triangle', 0.7, { to: 28, out });
+        this.noise(0.6, 0.9, 1400, { out });
+        this.noise(0.25, 0.6, 3500, { out, type: 'highpass' });
+        for (let i = 0; i < 7; i++) this.noise(0.03, 0.35, 4000, { out, type: 'highpass', delay: 0.08 + Math.random() * 0.35 });
+        break;
+      }
+      case 'tornado': {
+        // A rising roar of wind over a long rumble.
+        const out = this.bigG;
+        this.sweep(1.6, 0.9, 220, 2400, { out });
+        this.sweep(1.6, 0.5, 900, 5200, { out, q: 3, delay: 0.1 });
+        this.tone(48, 1.5, 'sine', 0.9, { to: 38, out, attack: 0.15 });
+        this.tone(72, 1.3, 'triangle', 0.4, { to: 50, out, attack: 0.2 });
+        this.noise(0.5, 0.7, 900, { out });
+        break;
+      }
+      case 'spin':
+        this.sweep(0.18, 0.18, 1200, 3400, { q: 2, attack: 0.06 });
+        break;
       case 'land':
         this.noise(0.06, 0.1, 500);
         break;

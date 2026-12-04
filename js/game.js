@@ -43,6 +43,22 @@ export const brickPoints = (type, n) => Math.round((BLOCKS[type].pts * comboMult
 
 export const TOOL_TIME = { smash: 7, freeze: 8, expand: 14, lowgrav: 10 };
 
+// The Power Shot: press (Space, click or tap) just before the ball reaches the
+// paddle. A press this close to contact turns the return into a fast, straight
+// shot that bursts on the first brick it meets (a Blast). A press too early or
+// too late does nothing; presses closer together than PRESS_GAP are ignored,
+// so mashing the button never lands one.
+export const PERFECT_WINDOW = 0.13; // seconds before contact
+export const PRESS_GAP = 0.45; // seconds between presses that count
+export const POWER_SPEED = 1.7; // a Power Shot travels this much faster, until it bursts
+export const TORNADO_STREAK = 3; // perfect shots in a row that make the next one a Tornado
+export const HIT_STOP = 0.07; // seconds the court freezes as a Blast lands
+// Paddle spin: the outer 20% of the paddle each side sends the ball curving
+// gently for a second.
+export const SPIN_EDGE = 0.6; // |offset| past this (of the half-width) is the outer 20%
+export const SPIN_TIME = 1;
+export const SPIN_RATE = 0.85; // radians per second of curve at the start
+
 const WEIGHTS = { shield: 1, multiball: 1.2, smash: 0.9, freeze: 0.9, expand: 1.2, lowgrav: 0.9 };
 // Multiplayer: Multiball twice as likely, Low Gravity rare.
 export const MATCH_WEIGHTS = { shield: 1, multiball: 2.4, smash: 1, freeze: 0.9, expand: 1.1, lowgrav: 0.25 };
@@ -77,6 +93,12 @@ export class Game {
     this.sinceDrop = 0;
     this.rush = false; // the Power Rush at the end of the court
     this.shake = 0;
+    this.stop = 0; // hit-stop: the court holds still for a moment as a Blast lands
+    this.pressAt = -9; // when the shot button was last pressed (game time)
+    this.pressHeld = false;
+    this.streak = 0; // perfect shots in a row
+    this.perfects = 0; // perfect shots this court
+    this.tornado = null; // { x, y, t, front, done }
     this.paddle = { x: WW / 2, y: PADDLE_Y, w: this.padW, d: 8 };
     this.balls = [];
     this.drops = [];
@@ -184,7 +206,30 @@ export class Game {
     this.moved += Math.abs(this.paddle.x - was);
   }
 
+  // The shot button went down (or up). Returns true if the press counts.
+  press() {
+    if (this.state !== 'play' || this.t - this.pressAt < PRESS_GAP) return false;
+    this.pressAt = this.t;
+    this.pressHeld = true;
+    return true;
+  }
+
+  release() {
+    this.pressHeld = false;
+  }
+
+  // A press that turned out to be the start of a drag (touch): forget it.
+  cancelPress() {
+    this.pressAt = -9;
+    this.pressHeld = false;
+  }
+
   update(dt, axis = 0) {
+    if (this.stop > 0) {
+      // Hit-stop: everything holds for a few frames, as in a fighting game.
+      this.stop = Math.max(0, this.stop - dt);
+      return;
+    }
     this.t += dt;
     this.shake = Math.max(0, this.shake - dt);
     const p = this.paddle;
@@ -201,6 +246,7 @@ export class Game {
     for (const b of this.blocks) {
       if (!b.alive) continue;
       b.flash = Math.max(0, b.flash - dt);
+      if (b.whirl) continue; // a Tornado has it
       if (b.amp) b.x = b.bx + Math.sin(this.moveT * b.freq + b.phase) * b.amp;
       if (b.landed) {
         // The whole formation breathes toward the player; each block also
@@ -226,6 +272,7 @@ export class Game {
       }
     }
 
+    if (this.tornado) this.updateTornado(dt);
     if (this.state === 'serve' || this.state === 'play') {
       this.updateBalls(dt);
       this.updateDrops(dt);
@@ -243,7 +290,8 @@ export class Game {
         continue;
       }
       const slow = this.fx.lowgrav > 0 && ball.vy > 0 ? 0.6 : 1;
-      const dist = ball.speed * slow * dt;
+      if (ball.spinT > 0) this.curve(ball, dt);
+      const dist = ball.speed * slow * (ball.power ? POWER_SPEED : 1) * dt;
       const n = Math.max(1, Math.ceil(dist / 2));
       const st = dist / n;
       for (let i = 0; i < n && !ball.dead; i++) {
@@ -300,15 +348,36 @@ export class Game {
       Math.abs(ball.x - p.x) <= p.w / 2 + ball.r
     ) {
       const off = Math.max(-1, Math.min(1, (ball.x - p.x) / (p.w / 2)));
-      const a = off * 1.05;
+      const perfect = this.t - this.pressAt <= PERFECT_WINDOW;
+      // A Power Shot goes nearly straight; a normal return angles off the paddle.
+      const a = off * (perfect ? 0.3 : 1.05);
       ball.vx = Math.sin(a);
       ball.vy = -Math.cos(a);
       ball.y = p.y - p.d / 2 - ball.r;
       ball.speed = Math.min(ball.speed * SPEED_UP, this.level.speed * SPEED_CAP);
       ball.vz = 70;
+      ball.power = false;
+      ball.spinT = 0;
       this.combo = 0;
       this.hits++;
       this.emit('paddle', off, { x: ball.x, speed: ball.speed / this.level.speed });
+      if (perfect) {
+        this.pressAt = -9; // one press, one shot
+        this.streak++;
+        this.perfects++;
+        ball.power = this.streak >= TORNADO_STREAK ? 'tornado' : 'blast';
+        if (ball.power === 'tornado') this.streak = 0;
+        this.emit('perfect', ball.power, { x: ball.x, y: ball.y, streak: this.streak });
+      } else {
+        this.streak = 0;
+        if (Math.abs(off) > SPIN_EDGE) {
+          // Off the outer edge: sidespin. The ball curves back toward the
+          // middle of the court for a moment.
+          ball.spin = -Math.sign(off);
+          ball.spinT = SPIN_TIME;
+          this.emit('spin', ball.spin, { x: ball.x });
+        }
+      }
       return;
     }
 
@@ -335,12 +404,23 @@ export class Game {
     // Blocks
     const smash = this.fx.smash > 0;
     for (const b of this.blocks) {
-      if (!b.alive) continue;
+      if (!b.alive || b.whirl) continue;
       const nx = Math.max(b.x, Math.min(b.x + b.w, ball.x));
       const ny = Math.max(b.y, Math.min(b.y + b.d, ball.y));
       const dx = ball.x - nx;
       const dy = ball.y - ny;
       if (dx * dx + dy * dy >= ball.r * ball.r) continue;
+      if (ball.power) {
+        const kind = ball.power;
+        ball.power = false;
+        if (kind === 'tornado') this.startTornado(b, ball);
+        else this.blast(b, ball);
+        if (smash || this.state !== 'play') continue;
+        // The burst knocks the ball back the way it came.
+        ball.vy = Math.abs(ball.vy);
+        bounced = true;
+        break;
+      }
       if (smash) {
         this.hitBlock(b, true);
         continue;
@@ -370,7 +450,9 @@ export class Game {
     }
   }
 
-  hitBlock(b, kill) {
+  // big: 1 a normal break, 2 a Blast, 3 a Tornado (more debris, kept apart
+  // for the effects).
+  hitBlock(b, kill, big = 1) {
     b.hp = kill || this.fx.freeze > 0 ? 0 : b.hp - 1;
     if (b.hp > 0) {
       b.flash = 0.12;
@@ -384,8 +466,8 @@ export class Game {
     const pts = brickPoints(b.type, this.combo);
     this.score += pts;
     this.floaters.push({ x: b.x + b.w / 2, y: b.y + b.d / 2, z: b.hz + 4, text: '+' + pts, life: 0.9 });
-    this.debris(b, 10);
-    this.emit('break', this.combo, { type: b.type, x: b.x + b.w / 2, y: b.y + b.d / 2 });
+    this.debris(b, big > 1 ? 4 : 10);
+    this.emit('break', this.combo, { type: b.type, x: b.x + b.w / 2, y: b.y + b.d / 2, big, hz: b.hz, w: b.w, d: b.d });
     if (this.remaining === 0) this.win();
     else {
       if (!this.rush && this.total >= 12 && this.remaining <= this.total * RUSH_AT) {
@@ -507,6 +589,7 @@ export class Game {
     this.lives--;
     this.lost++;
     this.combo = 0;
+    this.streak = 0;
     this.shake = 0.3;
     this.shield = false;
     this.drops = [];
@@ -530,6 +613,80 @@ export class Game {
     }
     this.balls = [];
     this.emit('win');
+  }
+
+  // Sidespin: turn the ball's heading a little each frame, fading out. It
+  // never lets the ball run flat across the court.
+  curve(ball, dt) {
+    const k = ball.spinT / SPIN_TIME;
+    ball.spinT = Math.max(0, ball.spinT - dt);
+    const turn = ball.spin * SPIN_RATE * k * dt * (ball.vy < 0 ? 1 : -1);
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    let vx = ball.vx * c - ball.vy * s;
+    let vy = ball.vx * s + ball.vy * c;
+    if (Math.abs(vy) < 0.35) {
+      vy = (vy < 0 ? -1 : 1) * 0.35;
+      vx = Math.sign(vx) * Math.sqrt(1 - vy * vy);
+    }
+    ball.vx = vx;
+    ball.vy = vy;
+  }
+
+  // BLAST: the brick hit explodes and takes the bricks round it (one brick
+  // each way, diagonals too) with it. Every brick counts as a normal break.
+  blast(b, ball) {
+    const hit = this.blocks.filter((o) => o.alive && !o.whirl && o.landed && Math.abs(o.c - b.c) <= 1 && Math.abs(o.r - b.r) <= 1);
+    if (!hit.includes(b)) hit.unshift(b);
+    const x = b.x + b.w / 2;
+    const y = b.y + b.d / 2;
+    this.stop = HIT_STOP;
+    this.shake = Math.max(this.shake, 0.35);
+    this.emit('blast', hit.length, { x, y, types: hit.map((o) => o.type), cells: hit.map((o) => ({ x: o.x, y: o.y, w: o.w, d: o.d, hz: o.hz, type: o.type })) });
+    // The brick hit first, then the ring round it, nearest first.
+    hit.sort((p, q) => Math.hypot(p.c - b.c, p.r - b.r) - Math.hypot(q.c - b.c, q.r - b.r));
+    for (const o of hit) {
+      if (this.state !== 'play') break;
+      if (o.alive) this.hitBlock(o, true, 2);
+    }
+  }
+
+  // TORNADO: a whirlwind spins up the court from where the ball hit, pulls in
+  // the bricks along its path, spins them up and shatters them.
+  startTornado(b, ball) {
+    const x = b.x + b.w / 2;
+    this.tornado = { x, y: b.y + b.d, t: 0, front: b.y + b.d, dur: 1.5 };
+    this.stop = HIT_STOP;
+    this.shake = Math.max(this.shake, 0.5);
+    this.emit('tornado', 0, { x, y: b.y + b.d / 2 });
+    this.catchInto(b);
+  }
+
+  catchInto(o) {
+    if (!o.alive || o.whirl) return;
+    o.whirl = { t: 0, x0: o.x, y0: o.y };
+  }
+
+  updateTornado(dt) {
+    const T = this.tornado;
+    T.t += dt;
+    // The funnel climbs the court toward the far end in the first second.
+    T.front = Math.max(-10, T.y - (T.y + 10) * Math.min(1, T.t / 1));
+    const reach = 26; // court units either side of the funnel's line
+    for (const o of this.blocks) {
+      if (!o.alive) continue;
+      if (!o.whirl && o.landed && T.t < 1.05 && o.y + o.d >= T.front && o.y <= T.y && Math.abs(o.x + o.w / 2 - T.x) <= reach) this.catchInto(o);
+      if (!o.whirl) continue;
+      const W0 = o.whirl;
+      W0.t += dt;
+      // Drawn in to the funnel, lifted and spun, then shattered.
+      const k = Math.min(1, W0.t / 0.35);
+      o.x = W0.x0 + (T.x - o.w / 2 - W0.x0) * k * 0.85;
+      o.z = 30 * k * k;
+      W0.spin = W0.t * 18;
+      if (W0.t >= 0.42 && this.state === 'play') this.hitBlock(o, true, 3);
+    }
+    if (T.t > T.dur) this.tornado = null;
   }
 
   get stars() {

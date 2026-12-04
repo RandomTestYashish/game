@@ -35,7 +35,7 @@ export function drawGame(g, time) {
   items.push({ k: g.paddle.y, paddle: g.paddle });
   items.sort((a, b) => a.k - b.k);
 
-  const hot = g.fx.smash > 0;
+  const smashing = g.fx.smash > 0;
   for (const it of items) {
     if (it.b) {
       const b = it.b;
@@ -43,6 +43,16 @@ export function drawGame(g, time) {
       const a2 = proj(b.x + b.w, b.y + b.d);
       const f = proj(b.x, b.y);
       const f2 = proj(b.x + b.w, b.y);
+      if (b.whirl) {
+        // Caught in a Tornado: the brick spins about its middle as it rises.
+        const k = Math.max(0.15, Math.abs(Math.cos(b.whirl.spin || 0)));
+        for (const [l, r] of [[a, a2], [f, f2]]) {
+          const m = (l.x + r.x) / 2;
+          const h = ((r.x - l.x) / 2) * k;
+          l.x = m - h;
+          r.x = m + h;
+        }
+      }
       const lift = (b.z + b.bob) * a.s;
       drawBlock(a.x, a2.x, a.y - lift, f.x, f2.x, f.y - lift, b.hz * a.s, b.hz * f.s, b.type, b.seed, {
         damage: 1 - b.hp / b.max,
@@ -67,12 +77,16 @@ export function drawGame(g, time) {
       icon(d.type, p.x - 5, p.y - 12, PAL.yellow);
     } else if (it.ball) {
       const ball = it.ball;
+      const hot = smashing || !!ball.power;
       const n = ball.trail.length;
-      for (let i = n % 2; i < n; i += 2) {
+      // A Power Shot leaves a solid white-hot streak; a curving ball a pale one.
+      const trail = ball.power ? (i) => (i > n - 6 ? '#ffffff' : '#ffb347') : ball.spinT > 0 ? () => PAL.cream : () => (hot ? '#ffb347' : '#eef58a');
+      for (let i = ball.power ? 0 : n % 2; i < n; i += ball.power ? 1 : 2) {
         const t = ball.trail[i];
         const p = proj(t.x, t.y, t.z + 4);
         ctx.globalAlpha = 0.25 + 0.6 * (i / n);
-        rect(p.x, p.y, i > n - 5 ? 2 : 1, i > n - 5 ? 2 : 1, hot ? '#ffb347' : '#eef58a');
+        const big = i > n - 5 || (ball.power && i > n - 9);
+        rect(p.x, p.y, big ? 2 : 1, big ? 2 : 1, trail(i));
       }
       ctx.globalAlpha = 1;
       const g0 = proj(ball.x, ball.y);

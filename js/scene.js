@@ -1,6 +1,7 @@
 // The garden court: camera projection, parallax background layers and the
 // shared sprite painters (blocks, ball, paddle).
 
+import { paintBall } from './cosmetics.js';
 import { W, H, ctx, PAL, makeLayer, setTarget, rect, disc, ellipse, line, trap, rrect, text, textW, lerp, mulberry, bayer } from './gfx.js';
 import { WW, WH, PADDLE_Y } from './game.js';
 import { COUNTRIES } from './themes.js';
@@ -1326,7 +1327,8 @@ export function drawShadow(x, y, rx, ry, a = 0.3) {
   ctx.globalAlpha = 1;
 }
 
-export function drawBall(cx, cy, r, hot = false) {
+export function drawBall(cx, cy, r, hot = false, skin = null, spin = 0, t = 0) {
+  if (skin && skin.id !== 'classic') return paintBall(cx, cy, r, skin, hot, spin, t);
   cx = Math.round(cx);
   cy = Math.round(cy);
   const base = hot ? '#ffb347' : '#d8f04a';
@@ -1340,7 +1342,7 @@ export function drawBall(cx, cy, r, hot = false) {
   }
 }
 
-export function drawPaddle(cx, y, hw, glow = false) {
+export function drawPaddle(cx, y, hw, glow = false, skin = null) {
   cx = Math.round(cx);
   y = Math.round(y);
   hw = Math.round(hw);
@@ -1349,9 +1351,10 @@ export function drawPaddle(cx, y, hw, glow = false) {
   ctx.globalAlpha = 1;
   // On a Black Court the dark paddle gets a pale rim so it stays easy to see.
   if (theme && theme.isBlackCourt) rrect(cx - hw - 1, y - 12, hw * 2 + 2, 16, 7, '#8d96a3');
-  rrect(cx - hw, y - 11, hw * 2, 14, 6, '#0d0f12');
-  rrect(cx - hw + 1, y - 11, hw * 2 - 2, 9, 5, '#22262d');
+  const s = skin || {};
+  rrect(cx - hw, y - 11, hw * 2, 14, 6, s.body || '#0d0f12');
+  rrect(cx - hw + 1, y - 11, hw * 2 - 2, 9, 5, s.top || '#22262d');
   rect(cx - hw + 5, y - 10, hw * 2 - 10, 1, '#4a505b');
-  rect(cx - hw + 3, y - 3, hw * 2 - 6, 1, glow ? PAL.yellowHi : PAL.yellow);
+  rect(cx - hw + 3, y - 3, hw * 2 - 6, 1, glow ? s.glow || PAL.yellowHi : s.stripe || PAL.yellow);
   if (glow) rect(cx - hw + 3, y - 4, hw * 2 - 6, 1, PAL.yellowLo);
 }

@@ -58,6 +58,18 @@ export const HIT_STOP = 0.07; // seconds the court freezes as a Blast lands
 export const SPIN_EDGE = 0.6; // |offset| past this (of the half-width) is the outer 20%
 export const SPIN_TIME = 1;
 export const SPIN_RATE = 0.85; // radians per second of curve at the start
+// ACE: the first serve of a court breaks this many bricks before the paddle
+// touches the ball again. Solo runs score a bonus; a match only cheers (the
+// multiplayer server checks every point against the bricks broken).
+export const ACE_BRICKS = 3;
+export const ACE_BONUS = 150;
+// LOB: hold the shot button as the ball reaches the paddle (held this long
+// before contact, and still down): the ball goes up high and slow, sails over
+// the nearest rows and comes down on bricks further back.
+export const LOB_HOLD = 0.22;
+export const LOB_DIST = 110; // court units it flies before it lands
+export const LOB_SPEED = 0.62; // of its speed while in the air
+export const LOB_HEIGHT = 46;
 
 const WEIGHTS = { shield: 1, multiball: 1.2, smash: 0.9, freeze: 0.9, expand: 1.2, lowgrav: 0.9 };
 // Multiplayer: Multiball twice as likely, Low Gravity rare.
@@ -99,6 +111,10 @@ export class Game {
     this.streak = 0; // perfect shots in a row
     this.perfects = 0; // perfect shots this court
     this.tornado = null; // { x, y, t, front, done }
+    this.aceBonus = opts.aceBonus !== false; // false in a match
+    this.ace = null; // the first serve's run: { n } bricks so far, until the paddle
+    this.served = false;
+    this.matchPoint = false;
     this.paddle = { x: WW / 2, y: PADDLE_Y, w: this.padW, d: 8 };
     this.balls = [];
     this.drops = [];
@@ -195,6 +211,9 @@ export class Game {
       b.vz = 70;
     }
     this.state = 'play';
+    // The first serve of the court can be an ACE.
+    if (!this.served) this.ace = { n: 0 };
+    this.served = true;
     this.emit('serve');
     return true;
   }
@@ -291,7 +310,7 @@ export class Game {
       }
       const slow = this.fx.lowgrav > 0 && ball.vy > 0 ? 0.6 : 1;
       if (ball.spinT > 0) this.curve(ball, dt);
-      const dist = ball.speed * slow * (ball.power ? POWER_SPEED : 1) * dt;
+      const dist = ball.speed * slow * (ball.power ? POWER_SPEED : ball.lob ? LOB_SPEED : 1) * dt;
       const n = Math.max(1, Math.ceil(dist / 2));
       const st = dist / n;
       for (let i = 0; i < n && !ball.dead; i++) {
@@ -299,11 +318,23 @@ export class Game {
         ball.y += ball.vy * st;
         this.collide(ball);
       }
+      if (ball.lob) {
+        // Up high and down again over LOB_DIST; it lands where it comes down.
+        const k = Math.min(1, (ball.lob.from - ball.y) / LOB_DIST);
+        ball.z = 5 + Math.sin(k * Math.PI) * LOB_HEIGHT;
+        if (k >= 1 || ball.vy > 0) {
+          ball.lob = null;
+          ball.vz = 0;
+          this.emit('land', 'lob', { x: ball.x });
+        }
+      }
       // Cosmetic hop height above the grass.
       const rest = this.fx.lowgrav > 0 ? 11 : 5;
-      ball.vz -= 260 * dt;
-      ball.z += ball.vz * dt;
-      if (ball.z < rest) {
+      if (!ball.lob) {
+        ball.vz -= 260 * dt;
+        ball.z += ball.vz * dt;
+      }
+      if (!ball.lob && ball.z < rest) {
         ball.z += (rest - ball.z) * Math.min(1, dt * 8);
         if (ball.vz < 0) ball.vz = 0;
       }
@@ -348,9 +379,11 @@ export class Game {
       Math.abs(ball.x - p.x) <= p.w / 2 + ball.r
     ) {
       const off = Math.max(-1, Math.min(1, (ball.x - p.x) / (p.w / 2)));
-      const perfect = this.t - this.pressAt <= PERFECT_WINDOW;
-      // A Power Shot goes nearly straight; a normal return angles off the paddle.
-      const a = off * (perfect ? 0.3 : 1.05);
+      const held = this.t - this.pressAt;
+      const perfect = held <= PERFECT_WINDOW;
+      const lob = !perfect && this.pressHeld && held >= LOB_HOLD && held <= 2;
+      // A Power Shot goes nearly straight; a lob a little less; a normal return angles off the paddle.
+      const a = off * (perfect ? 0.3 : lob ? 0.55 : 1.05);
       ball.vx = Math.sin(a);
       ball.vy = -Math.cos(a);
       ball.y = p.y - p.d / 2 - ball.r;
@@ -358,6 +391,8 @@ export class Game {
       ball.vz = 70;
       ball.power = false;
       ball.spinT = 0;
+      ball.lob = null;
+      this.ace = null; // the paddle touched it: no ACE now
       this.combo = 0;
       this.hits++;
       this.emit('paddle', off, { x: ball.x, speed: ball.speed / this.level.speed });
@@ -368,6 +403,11 @@ export class Game {
         ball.power = this.streak >= TORNADO_STREAK ? 'tornado' : 'blast';
         if (ball.power === 'tornado') this.streak = 0;
         this.emit('perfect', ball.power, { x: ball.x, y: ball.y, streak: this.streak });
+      } else if (lob) {
+        this.pressAt = -9;
+        this.streak = 0;
+        ball.lob = { from: ball.y };
+        this.emit('lob', 0, { x: ball.x });
       } else {
         this.streak = 0;
         if (Math.abs(off) > SPIN_EDGE) {
@@ -401,7 +441,11 @@ export class Game {
       return;
     }
 
-    // Blocks
+    // Blocks (a lob sails over them until it comes down)
+    if (ball.lob) {
+      if (bounced) ball.lob = null; // off a wall: down it comes
+      return;
+    }
     const smash = this.fx.smash > 0;
     for (const b of this.blocks) {
       if (!b.alive || b.whirl) continue;
@@ -468,6 +512,16 @@ export class Game {
     this.floaters.push({ x: b.x + b.w / 2, y: b.y + b.d / 2, z: b.hz + 4, text: '+' + pts, life: 0.9 });
     this.debris(b, big > 1 ? 4 : 10);
     this.emit('break', this.combo, { type: b.type, x: b.x + b.w / 2, y: b.y + b.d / 2, big, hz: b.hz, w: b.w, d: b.d });
+    if (this.ace && ++this.ace.n === ACE_BRICKS) {
+      const bonus = this.aceBonus ? ACE_BONUS : 0;
+      this.score += bonus;
+      this.ace = null;
+      this.emit('ace', bonus, { x: b.x + b.w / 2 });
+    }
+    if (this.remaining === 1 && this.total > 1 && !this.matchPoint) {
+      this.matchPoint = true;
+      this.emit('matchpoint');
+    }
     if (this.remaining === 0) this.win();
     else {
       if (!this.rush && this.total >= 12 && this.remaining <= this.total * RUSH_AT) {
@@ -590,6 +644,7 @@ export class Game {
     this.lost++;
     this.combo = 0;
     this.streak = 0;
+    this.ace = null;
     this.shake = 0.3;
     this.shield = false;
     this.drops = [];

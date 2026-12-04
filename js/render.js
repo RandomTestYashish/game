@@ -3,6 +3,7 @@
 import { W, H, ctx, PAL, rect, disc, ring, rrect, text, textW, serif, serifW, icon } from './gfx.js';
 import { proj, drawBlock, drawBall, drawPaddle, drawShadow, MAT } from './scene.js';
 import { WW, WH, TOOL_TIME, START_LIVES, comboMult } from './game.js';
+import { trailColour } from './cosmetics.js';
 
 export function drawGame(g, time) {
   const frozen = g.fx.freeze > 0;
@@ -80,7 +81,9 @@ export function drawGame(g, time) {
       const hot = smashing || !!ball.power;
       const n = ball.trail.length;
       // A Power Shot leaves a solid white-hot streak; a curving ball a pale one.
-      const trail = ball.power ? (i) => (i > n - 6 ? '#ffffff' : '#ffb347') : ball.spinT > 0 ? () => PAL.cream : () => (hot ? '#ffb347' : '#eef58a');
+      const lk = g.looks;
+      const own = lk ? (i) => trailColour(lk.trail, lk.ball, i, n) : () => '#eef58a';
+      const trail = ball.power ? (i) => (i > n - 6 ? '#ffffff' : '#ffb347') : ball.spinT > 0 ? () => PAL.cream : hot ? () => '#ffb347' : own;
       for (let i = ball.power ? 0 : n % 2; i < n; i += ball.power ? 1 : 2) {
         const t = ball.trail[i];
         const p = proj(t.x, t.y, t.z + 4);
@@ -101,10 +104,10 @@ export function drawGame(g, time) {
         }
         ctx.globalAlpha = 1;
       }
-      drawBall(g0.x, g0.y - ball.z * g0.s - r, r, hot);
+      drawBall(g0.x, g0.y - ball.z * g0.s - r, r, hot, g.looks && g.looks.ball, ball.x * 0.2 + ball.y * 0.15, time);
     } else if (it.paddle) {
       const p = proj(it.paddle.x, it.paddle.y + it.paddle.d / 2);
-      drawPaddle(p.x, p.y, (it.paddle.w / 2) * p.s, g.fx.expand > 0);
+      drawPaddle(p.x, p.y, (it.paddle.w / 2) * p.s, g.fx.expand > 0, g.looks && g.looks.paddle);
     }
   }
 

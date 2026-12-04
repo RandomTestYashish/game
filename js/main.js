@@ -3,7 +3,7 @@
 import { W, H, ctx, PAL, initCanvas, setSize, setTarget, makeLayer, rect, rrect, disc, ellipse, line, text, textW, wrap, blockTitle, sparkle, racket, cup, METAL, trophy, laurel, rays, globe, serif, serifW, icon, clamp, lerp, easeOut, easeInOut, easeBack, checker } from './gfx.js';
 import { P, setCam, buildLayers, drawScene, setTheme, currentTheme, drawThemePreview, proj, unprojX, drawBlock, drawBall, drawShadow } from './scene.js';
 import { COUNTRIES, getCourtTheme } from './themes.js';
-import { Game, TOOLS, START_LIVES, RUSH_AT, MATCH_WEIGHTS, WW } from './game.js';
+import { Game, TOOLS, START_LIVES, RUSH_AT, MATCH_WEIGHTS, WW, comboMult } from './game.js';
 import { sections } from './rules.js';
 import { LEVELS, matchLevel } from './levels.js';
 import { drawGame, drawHUD, hudRows, hudSide, placeAt } from './render.js';
@@ -15,6 +15,8 @@ import { Save, LocalStore, BOARD_SIZE, cleanName } from './save.js';
 import { onlineEnabled } from './config.js';
 import { fetchTopScores, submitScore, nameTaken } from './remote.js';
 import { initAnalytics, track } from './analytics.js';
+import { ALL as LOOKS, grant, earned, needs, progressOf, ballSkin, trailSkin, paddleSkin, paintBall } from './cosmetics.js';
+import { isBlackCourt } from './themes.js';
 import { isCrazy, crazy, initPlatform, loadingStart, loadingStop, happytime, setGameplay, CrazyStore } from './platform.js';
 import { shareScore, ordinal } from './share.js';
 import { blast as fxBlast, tornado as fxTornado, bigBreak, pop as fxPop, updateFx, drawFx, drawFxScreen, quakeOffset, clearFx } from './fx.js';
@@ -30,7 +32,7 @@ haptics.on = save.data.settings.haptics;
 const audio = new AudioSys(save.data.settings);
 const debug = new URLSearchParams(location.search).has('debug');
 
-const CAM = { loading: 0, title: 0, intro: 0.14, courts: 0.38, tools: 0.5, countdown: 1, play: 1, paused: 1, complete: 0.82, name: 0.82, scores: 0.55 };
+const CAM = { loading: 0, title: 0, intro: 0.14, courts: 0.38, locker: 0.55, tools: 0.5, countdown: 1, play: 1, paused: 1, complete: 0.82, name: 0.82, scores: 0.55 };
 for (const n of MP_SCREEN_NAMES) CAM[n] = 0.55; // multiplayer menus sit like the leaderboard
 // On short phones (a browser's bars take the height) the landing lifts its
 // horizon: the logo rises and the brick pyramid and the buttons get room.
@@ -162,6 +164,25 @@ function onGameEvent(type, arg, info) {
     crowdCheer(3);
   }
   if (type === 'break' && info && info.big > 1) bigBreak(info);
+  // Tennis moments: an ACE off the first serve, a LOB, and MATCH POINT on the last brick.
+  if (type === 'ace') {
+    fxPop(arg > 0 ? 'ACE! +' + arg : 'ACE!', true);
+    crowdCheer(2);
+  }
+  if (type === 'lob') fxPop('LOB', false);
+  if (type === 'matchpoint') {
+    S.matchPt = S.time;
+    fxPop('MATCH POINT', true);
+    S.crowd = { at: S.time, big: 2, kind: 'cheer' };
+    audio.sfx('roar', 1, lastPlace());
+  }
+  // Milestones for the Locker (cosmetic only; counted in every mode).
+  const cos = save.data.cosmetics;
+  if (type === 'perfect') cos.perfects++;
+  if (type === 'tornado') cos.tornados++;
+  const firstX3 = type === 'break' && !cos.x3 && comboMult(arg) >= 3;
+  if (firstX3) cos.x3 = true;
+  if (type === 'perfect' || type === 'tornado' || firstX3) checkUnlocks();
   if (type === 'win') S.cheer = { at: S.time }; // the finish: slow motion, flash, fireworks
   if ((type === 'break' || type === 'hit') && info) crowdPop(info, type === 'break' ? 1 : 0.7);
   if (type === 'break' && arg === WAVE_COMBO) startWave();
@@ -394,11 +415,12 @@ function lossDetails(g) {
 
 function startLevel(i, level, extra) {
   S.cleared = null;
+  S.matchPt = null;
   clearFx();
   if (onlineEnabled() && !S.mpGame) loadOnline(); // fresh rows for the live place (reused for 30 s)
   S.level = clamp(i, 0, LEVELS.length - 1);
   const lv = level || (S.mpGame ? matchLevel(S.level) : LEVELS[S.level]);
-  const odds = S.mpGame ? { weights: MATCH_WEIGHTS } : {};
+  const odds = S.mpGame ? { weights: MATCH_WEIGHTS, aceBonus: false } : {};
   S.game = new Game(lv, onGameEvent, Math.random, { lives: S.run.lives, score: S.run.score, ...odds, ...extra });
   if (!S.coach) track('court_started', { court: S.level + 1, mode: S.mpGame ? 'multiplayer' : 'solo', lives: S.run.lives, run_score: S.run.score });
   S.ending = 0;
@@ -426,6 +448,7 @@ function finish(won) {
         blocks: g.total - g.remaining,
       });
   S.run.score = g.score;
+  if (won && !S.mpGame) checkUnlocks();
   if (S.coach) endCoach(); // the first rally is over, win or lose
   S.result = {
     won,
@@ -724,7 +747,10 @@ function update(dt) {
   updateFx(dt, g);
   const steer = S.screen === 'play' || S.screen === 'countdown';
   // The last brick goes in slow motion for a moment.
-  const slow = S.cheer && S.time - S.cheer.at < 0.35 ? 0.6 : 1; // a short, gentle slow-down at the finish
+  let slow = S.cheer && S.time - S.cheer.at < 0.35 ? 0.6 : 1; // a short, gentle slow-down at the finish
+  // MATCH POINT: a moment of slow motion, easing back to full speed by 1.5 s.
+  if (S.matchPt != null && S.time - S.matchPt < 1.5) slow = Math.min(slow, 0.45 + 0.55 * easeInOut(clamp((S.time - S.matchPt - 0.6) / 0.9, 0, 1)));
+  if (!g.looks) applyLooks(g);
   g.update(dt * slow, steer ? (S.right ? 1 : 0) - (S.left ? 1 : 0) : 0);
 
   if (S.screen === 'countdown' && !S.leaving) {
@@ -1204,7 +1230,7 @@ const SCREENS = {
       go('scores');
     };
     // Phones: square tiles (icon over label); wide screens: icon beside label.
-    const row = [['courts', 'COURTS', 'bricks', () => go('courts')], ['scores', 'SCORES', 'trophy', scores], ['sound', 'SOUND', 'sound', openSound]];
+    const row = [['courts', 'COURTS', 'bricks', () => go('courts')], ['locker', 'LOCKER', 'star', () => go('locker')], ['scores', 'SCORES', 'trophy', scores], ['sound', 'SOUND', 'sound', openSound]];
     row.forEach(([id, label, ic, fn], i) => {
       const cx = L.row.x + bw * (i + 0.5) + i * 5;
       if (L.tiles) tile(id, label, ic, cx, L.row.y + lift, bw, L.rh, fn);
@@ -1243,6 +1269,10 @@ const SCREENS = {
     region('skip', 0, 0, W, H, skip);
     S.primary = skip;
     S.back = () => go('title');
+  },
+
+  locker(k) {
+    drawLocker(k);
   },
 
   courts(k) {
@@ -2052,16 +2082,16 @@ function titleLayout() {
   if (wide) {
     const cw = Math.min(206, Math.floor((W - 48) / 2));
     const x = Math.round((W - cw * 2 - 8) / 2);
-    const bw = Math.min(84, Math.floor((cw * 2 + 8 - 10) / 3));
-    const rx = Math.round(W / 2 - (bw * 3 + 10) / 2);
-    const clear = rx + bw * 3 + 10 < sig.x - 4; // the row passes left of the signature
+    const bw = Math.min(84, Math.floor((cw * 2 + 8 - 15) / 4));
+    const rx = Math.round(W / 2 - (bw * 4 + 15) / 2);
+    const clear = rx + bw * 4 + 15 < sig.x - 4; // the row passes left of the signature
     const limit = (clear ? H - 6 : sig.y - 4) - (ch + 4 + rowGap + 19);
     const top = Math.max(P.wb + 6, Math.min(P.wb + 40 + Math.round(H * 0.04), limit));
     return { cw, ch, bw, a: { x, y: top }, b: { x: x + cw + 8, y: top }, row: { x: rx, y: top + ch + 4 + rowGap } };
   }
   const cw = Math.min(208, W - 24);
   const x = Math.round((W - cw) / 2);
-  const bw = Math.floor((cw - 10) / 3);
+  const bw = Math.floor((cw - 15) / 4);
   const tiles = tall; // room for icon-over-label tiles
   const rh = tiles ? 28 : 17;
   const total = (ch + 4) * 2 + gap + rowGap + rh + 2;
@@ -2213,6 +2243,7 @@ function draw() {
     else drawSoundOverlay(S.overlayT);
     ui.live = true;
   }
+  drawUnlock(); // over everything, never in the way of a tap
 }
 
 // ---------------------------------------------------------------- input
@@ -2456,13 +2487,13 @@ function startMatchGame(levelIndex, { lives, score }, broken, wait) {
   S.run = { lives, score, saved: true, cleared: 0, mp: true }; // saved: never offered to the solo board
   S.cleared = null;
   S.level = clamp(levelIndex, 0, LEVELS.length - 1);
-  S.game = new Game(matchLevel(S.level), onGameEvent, Math.random, { lives, score, weights: MATCH_WEIGHTS });
+  S.game = new Game(matchLevel(S.level), onGameEvent, Math.random, { lives, score, weights: MATCH_WEIGHTS, aceBonus: false });
   applyBroken(S.game, broken);
   track('court_started', { court: S.level + 1, mode: 'multiplayer', lives, run_score: score });
   // Rejoining on a court already cleared (its bonus already counted): play on from the next one.
   if (S.game.remaining === 0 && S.level + 1 < LEVELS.length) {
     S.level++;
-    S.game = new Game(matchLevel(S.level), onGameEvent, Math.random, { lives, score, weights: MATCH_WEIGHTS });
+    S.game = new Game(matchLevel(S.level), onGameEvent, Math.random, { lives, score, weights: MATCH_WEIGHTS, aceBonus: false });
   }
   S.ending = 0;
   S.countFrom = Math.max(BEAT, wait || 0);
@@ -2489,6 +2520,7 @@ async function boot() {
     };
   }
   await save.init();
+  checkUnlocks(true); // old saves: everything already earned, in one go
   initAnalytics();
   S.bootTo = isCrazy ? null : bootMultiplayer(); // an invite link, or a match to rejoin after a refresh
   // Each visit opens on a different country than the last one (Automatic
@@ -2516,3 +2548,141 @@ async function boot() {
 if (debug) window.__court = { S, P, save, audio, haptics, setSetting, ui, LEVELS, go, beginRun, proj, size: () => [W, H], onlineEnabled, getCourtTheme, currentTheme, crazy };
 
 boot();
+
+// ---------------------------------------------------------------- the Locker
+
+// Is this court (by level id) a Black Court?
+const blackId = (id) => {
+  const i = LEVELS.findIndex((l) => l.id === id);
+  return i >= 0 && isBlackCourt(i + 1);
+};
+
+// The equipped looks, on a game (render.js reads g.looks) and in the paddle's sound.
+function applyLooks(g) {
+  const eq = save.data.cosmetics.equipped;
+  g.looks = { ball: ballSkin(eq.ball), trail: trailSkin(eq.trail), paddle: paddleSkin(eq.paddle) };
+  audio.ballPitch = g.looks.ball.pitch || 1;
+}
+
+// Unlock what has been earned, equip it and show the pop-up (one at a time).
+// quiet (an old save loading): unlock and equip, and show only the newest ball.
+function checkUnlocks(quiet = false) {
+  const fresh = grant(save.data, blackId, true);
+  if (!fresh.length) return;
+  save.commit();
+  if (S.game) applyLooks(S.game);
+  const show = quiet ? [fresh.filter((i) => i.kind === 'ball').pop() || fresh[fresh.length - 1]] : fresh;
+  S.unlocks = [...(S.unlocks || []), ...show.map((item) => ({ item, more: quiet ? fresh.length - 1 : 0 }))];
+  if (!quiet) for (const item of fresh) track('cosmetic_unlocked', { item: item.kind + ':' + item.id });
+}
+
+const UNLOCK_TIME = 2.8;
+// "NEW BALL UNLOCKED!": a small card that drops in at the top, the item
+// spinning in it, then slides away. It never stops play.
+function drawUnlock() {
+  const q = S.unlocks;
+  if (!q || !q.length || S.screen === 'loading' || S.screen === 'intro') return;
+  const u = q[0];
+  if (u.at == null) {
+    u.at = S.time;
+    audio.sfx('unlock');
+  }
+  const t = S.time - u.at;
+  if (t > UNLOCK_TIME) {
+    q.shift();
+    return;
+  }
+  const inK = easeBack(clamp(t / 0.35, 0, 1));
+  const outK = clamp((t - (UNLOCK_TIME - 0.3)) / 0.3, 0, 1);
+  const it = u.item;
+  const head = it.kind === 'ball' ? 'NEW BALL UNLOCKED!' : it.kind === 'trail' ? 'NEW TRAIL UNLOCKED!' : 'NEW PADDLE UNLOCKED!';
+  const w = Math.max(150, textW(head, 1, 1) + 50);
+  const h = u.more ? 42 : 34;
+  const x = Math.round(W / 2 - w / 2);
+  const y = Math.round(-h + (h + 44) * inK - outK * (h + 50));
+  rrect(x - 1, y - 1, w + 2, h + 3, 6, PAL.ink);
+  rrect(x, y, w, h, 5, PAL.panel);
+  rrect(x, y, w, 2, 2, PAL.yellow);
+  lookIcon(it, x + 18, y + 17, 7, t);
+  text(head, x + 34, y + 8, PAL.yellow, { sp: 1 });
+  text(it.name + (it.kind === 'ball' ? ' BALL' : ''), x + 34, y + 20, PAL.cream, { sp: 1 });
+  if (u.more) text('+' + u.more + ' MORE IN THE LOCKER', x + 34, y + 30, '#9fb7a2');
+}
+
+// One item's picture: a ball, a trail streak, or a paddle.
+function lookIcon(it, cx, cy, r, t) {
+  if (it.kind === 'ball') return paintBall(cx, cy, r, ballSkin(it.id), false, t * 2.2, t);
+  if (it.kind === 'trail') {
+    const cs = it.c || ballSkin(save.data.cosmetics.equipped.ball) && [ballSkin(save.data.cosmetics.equipped.ball).trail];
+    for (let i = 0; i < 7; i++) {
+      ctx.globalAlpha = 0.3 + 0.1 * i;
+      const s = i > 4 ? 2 : 1;
+      rect(cx - r - 2 + i * 2, cy + Math.round(Math.sin(t * 6 + i) * (it.id === 'whirl' ? 2 : 0)) + (it.id === 'lightning' && i % 2 ? -1 : 0), s, s, cs[i % cs.length]);
+    }
+    ctx.globalAlpha = 1;
+    return paintBall(cx + r - 1, cy, Math.max(3, r - 3), ballSkin(save.data.cosmetics.equipped.ball), false, t * 2, t);
+  }
+  const p = paddleSkin(it.id);
+  rrect(cx - r - 3, cy - 3, (r + 3) * 2, 7, 3, p.body || '#0d0f12');
+  rrect(cx - r - 2, cy - 3, (r + 2) * 2, 4, 2, p.top || '#22262d');
+  rect(cx - r - 1, cy + 2, (r + 1) * 2, 1, p.stripe);
+}
+
+// The Locker: every look, what it takes, and a tap to wear it.
+function drawLocker(k) {
+  const c = save.data.cosmetics;
+  const prog = progressOf(save.data, blackId);
+  const w = Math.min(330, W - 16);
+  const h = Math.min(300, H - 16);
+  const x = Math.round(W / 2 - w / 2);
+  const y = Math.round(H / 2 - h / 2);
+  const home = () => go('title');
+  const sel = S.locker || (S.locker = { tab: 'ball' });
+  panel(k, x, y, w, h, 'dark', () => {
+    blockTitle('LOCKER', W / 2, y + 11, 2);
+    const tabs = [['ball', 'BALLS'], ['trail', 'TRAILS'], ['paddle', 'PADDLES']];
+    const tw = Math.floor((w - 24) / 3);
+    tabs.forEach(([id, label], i) => {
+      const cx = x + 12 + tw * i + tw / 2;
+      if (sel.tab === id) {
+        rrect(cx - tw / 2 + 1, y + 32, tw - 2, 14, 4, PAL.yellow);
+        text(label, cx, y + 36, PAL.ink, { align: 'center', sp: 1 });
+        region('tab-' + id, cx - tw / 2, y + 30, tw, 18, () => {});
+      } else ghost('tab-' + id, label, cx, y + 32, tw - 2, 14, () => (sel.tab = id), { sp: 1 });
+    });
+    const items = LOOKS.filter((i) => i.kind === sel.tab);
+    const cols = sel.tab === 'ball' ? (w >= 260 ? 4 : 3) : 2;
+    const cw = Math.floor((w - 16) / cols);
+    const chh = Math.min(60, Math.floor((h - 112) / Math.ceil(items.length / cols)));
+    items.forEach((it, i) => {
+      const cx = x + 8 + (i % cols) * cw;
+      const cy = y + 52 + Math.floor(i / cols) * chh;
+      const own = c.unlocked.includes(it.kind + ':' + it.id);
+      const on = c.equipped[it.kind] === it.id;
+      rrect(cx + 1, cy + 1, cw - 2, chh - 3, 4, on ? PAL.yellow : own ? '#5f7a64' : '#2b3d31');
+      rrect(cx + 2, cy + 2, cw - 4, chh - 5, 3, on ? PAL.panelHi : '#0d1f16');
+      const icy = cy + Math.round(chh * 0.36);
+      if (own) lookIcon(it, cx + cw / 2, icy, chh >= 56 ? 9 : 7, S.time + i * 0.3);
+      else icon('lock', cx + cw / 2 - 5, icy - 6, '#4d6b55');
+      const name = textW(it.name, 1, 1) > cw - 6 ? it.name.split(' ').pop() : it.name;
+      text(name, cx + cw / 2, cy + chh - 18, own ? (on ? PAL.yellow : PAL.cream) : '#6f8a74', { align: 'center' });
+      // Under the name: ON, WEAR, or what it takes in short (the full rule shows below on a tap).
+      const short = it.kind === 'ball' ? (it.black ? '10 BLACK' : it.courts + ' COURTS') : needs(it);
+      const sub = on ? 'ON' : own ? (textW('TAP TO WEAR', 1, 0) <= cw - 6 ? 'TAP TO WEAR' : 'WEAR') : textW(short, 1, 0) <= cw - 6 ? short : short.split(' ').slice(-2).join(' ');
+      text(sub, cx + cw / 2, cy + chh - 10, on ? PAL.yellowHi : '#7f9a84', { align: 'center' });
+      region('look-' + it.id + it.kind, cx, cy, cw, chh, () => {
+        sel.info = own ? null : { text: it.name + ': ' + needs(it), at: S.time };
+        if (!own) return;
+        c.equipped[it.kind] = it.id;
+        save.commit();
+        audio.sfx('click');
+      });
+    });
+    const info = sel.info && S.time - sel.info.at < 4 ? sel.info.text : 'COURTS CLEARED ' + prog.courts + '   PERFECT SHOTS ' + prog.perfects;
+    const lines = wrap(info, w - 20);
+    lines.forEach((l, i) => text(l, W / 2, y + h - 42 - (lines.length - 1 - i) * 9, sel.info ? PAL.cream : '#9fb7a2', { align: 'center' }));
+    pill('back', 'BACK', W / 2, y + h - 28, 120, 20, home);
+  });
+  S.primary = home;
+  S.back = home;
+}

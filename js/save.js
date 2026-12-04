@@ -3,6 +3,7 @@
 // LocalStore without touching the game. See README "Database upgrade path".
 
 import { cleanThemeChoice } from './themes.js';
+import { defaultCosmetics, cleanCosmetics } from './cosmetics.js';
 
 const KEY = 'the-court.save';
 export const SAVE_VERSION = 3;
@@ -19,6 +20,7 @@ export function defaultSave() {
     leaderboard: [], // { name, score, court, at } best first
     lastName: '',
     names: [], // names this device has saved scores under: they stay its own
+    cosmetics: defaultCosmetics(), // ball skins, trails, paddle colours (js/cosmetics.js)
   };
 }
 
@@ -66,6 +68,7 @@ export function migrate(raw) {
   d.names = [...new Set(own.map(cleanName).filter(Boolean))].slice(0, 40);
   // Saves from before the guided first rally: anyone who has already played is not a new user.
   d.onboarded = raw.onboarded === true || d.stats.plays > 0 || d.progress.unlocked > 1 || d.leaderboard.length > 0;
+  d.cosmetics = cleanCosmetics(raw.cosmetics);
   d.updatedAt = num(raw.updatedAt, 0, 0, Number.MAX_SAFE_INTEGER);
   return d;
 }

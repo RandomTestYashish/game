@@ -362,10 +362,37 @@ export class AudioSys {
       case 'toggle':
         this.tone(660, 0.05, 'square', 0.12);
         break;
-      case 'paddle':
-        this.tone(196, 0.1, 'triangle', 0.5, { to: 330 });
-        this.noise(0.04, 0.12, 1800);
+      case 'paddle': {
+        // Each ball skin has its own pitch (js/cosmetics.js); the classic ball is 1.
+        const k = this.ballPitch || 1;
+        this.tone(196 * k, 0.1, 'triangle', 0.5, { to: 330 * k });
+        this.noise(0.04, 0.12, 1800 * k);
         break;
+      }
+      case 'lob':
+        // A soft, hollow "pock" and the ball whooshing up.
+        this.tone(260, 0.12, 'sine', 0.45, { to: 520 });
+        this.sweep(0.35, 0.12, 600, 2400);
+        break;
+      case 'ace': {
+        // Three quick rising notes: an ACE.
+        const out = this.bigG;
+        [523, 659, 988].forEach((f, i) => this.tone(f, 0.12, 'square', 0.28, { delay: i * 0.07, out }));
+        break;
+      }
+      case 'matchpoint': {
+        // Two low heartbeat thumps under the crowd's roar.
+        const out = this.bigG;
+        this.tone(70, 0.16, 'sine', 0.9, { to: 45, out });
+        this.tone(70, 0.16, 'sine', 0.7, { to: 45, delay: 0.24, out });
+        break;
+      }
+      case 'unlock': {
+        // A bright little fanfare for a new ball.
+        const out = this.bigG;
+        [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.4, { delay: i * 0.09, out }));
+        break;
+      }
       case 'wall':
         this.tone(150, 0.05, 'triangle', 0.3);
         break;

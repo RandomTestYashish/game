@@ -16,8 +16,13 @@ import { COUNTRIES } from './themes.js';
 export const P = { cam: 0, wb: 0, hor: 0, G: 1, dFar: 1.45, kx: 1.16, cx: W / 2, shift: 0, sRef: 1, landing: 0, banner: false, hype: 0, clap: 0, groan: 0, pops: [], wave: -1 };
 // hype 0..1: how hard the crowd behind the court is cheering right now.
 
-export function setCam(cam, shift = 0) {
+// zoom > 1 brings the camera closer and lower on wide screens in play, so the
+// court fills more of the width: the court itself (and every level) stays the
+// same, it just looks bigger.
+export const BASE_KX = 1.16;
+export function setCam(cam, shift = 0, zoom = 1) {
   P.cam = cam;
+  P.kx = BASE_KX * zoom;
   P.cx = W / 2;
   P.shift = shift;
   P.wb = Math.round(lerp(0.58 * H, 0.3 * H, cam));

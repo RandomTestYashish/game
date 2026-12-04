@@ -3,10 +3,10 @@
 import { W, H, ctx, PAL, initCanvas, setSize, setTarget, makeLayer, rect, rrect, disc, ellipse, line, text, textW, wrap, blockTitle, sparkle, racket, cup, METAL, trophy, laurel, rays, globe, serif, serifW, icon, clamp, lerp, easeOut, easeInOut, easeBack, checker } from './gfx.js';
 import { P, setCam, buildLayers, drawScene, setTheme, currentTheme, drawThemePreview, proj, unprojX, drawBlock, drawBall, drawShadow } from './scene.js';
 import { COUNTRIES, getCourtTheme } from './themes.js';
-import { Game, TOOLS, START_LIVES, RUSH_AT, MATCH_WEIGHTS } from './game.js';
+import { Game, TOOLS, START_LIVES, RUSH_AT, MATCH_WEIGHTS, WW } from './game.js';
 import { sections } from './rules.js';
 import { LEVELS, matchLevel } from './levels.js';
-import { drawGame, drawHUD, hudRows } from './render.js';
+import { drawGame, drawHUD, hudRows, hudSide, placeAt } from './render.js';
 import { ui, beginUI, region, hitTest, pill, ghost, card, tile, cardArt, roundBtn, iconBtn, slider, panel } from './ui.js';
 import { AudioSys, COURT_TRACKS, RUSH_TEMPO } from './audio.js';
 import { haptics } from './haptics.js';
@@ -814,11 +814,12 @@ function drawPlace() {
   const n = p.ahead + 1;
   const label = n <= BOARD_SIZE ? ordinal(n) + ' PLACE' : p.rows[BOARD_SIZE - 1].score - g.score + 1 + ' TO TOP ' + BOARD_SIZE;
   const w = textW(label) + 12;
-  const x = W - w - 5;
   const rows = hudRows();
-  rrect(x - 1, rows.tag - 1, w + 2, 15, 5, PAL.ink);
-  rrect(x, rows.tag, w, 13, 4, PAL.panel);
-  text(label, x + 6, rows.tag + 3, n <= 3 ? PAL.yellow : PAL.cream);
+  const at = placeAt(w);
+  const x = at.x;
+  rrect(x - 1, at.y - 1, w + 2, 15, 5, PAL.ink);
+  rrect(x, at.y, w, 13, 4, PAL.panel);
+  text(label, x + 6, at.y + 3, n <= 3 ? PAL.yellow : PAL.cream);
   if (p.t > 0) {
     const msg = p.beat;
     const mw = textW(msg, 1, 1) + 18;
@@ -2098,6 +2099,17 @@ function drawSignature(k) {
   });
 }
 
+// Wide screens: in play the camera comes closer and lower so the court fills
+// about 70% of the width (bricks, ball and paddle all look bigger). It eases in
+// with the camera's move to the play view, and phones keep today's view.
+const ZOOM_MAX = 2;
+const COURT_SHARE = 0.7;
+function courtZoom() {
+  if (!hudSide()) return 1;
+  const full = clamp((COURT_SHARE * W) / (WW * 1.16), 1, ZOOM_MAX);
+  return 1 + (full - 1) * easeInOut(clamp((S.cam - 0.6) / 0.4, 0, 1));
+}
+
 function draw() {
   // The camera never sits quite still: a slow pitch drift, plus a lean toward the ball.
   const g0 = S.game;
@@ -2105,7 +2117,7 @@ function draw() {
   const pitch = Math.sin(S.time * 0.45) * 0.014 + (ball ? (ball.y - 120) / 240 * 0.02 : 0);
   S.pitch = (S.pitch || 0) + (pitch - (S.pitch || 0)) * 0.05;
   P.landing = easeInOut(S.landing);
-  setCam(S.cam + S.pitch, S.shift);
+  setCam(S.cam + S.pitch, S.shift, courtZoom());
   P.banner = GAME_SCREENS.has(S.screen); // the banner board shows on the courts, the stone wall elsewhere
   P.hype = crowdHype();
   // The crowd under play: a murmur that rises with the combo, the Power Rush
@@ -2158,7 +2170,7 @@ function draw() {
 
   const hud = S.leaving ? S.leaving.name : S.screen;
   if (g && (hud === 'countdown' || hud === 'play' || hud === 'paused')) {
-    drawHUD(g, 'COURT ' + (S.level + 1));
+    drawHUD(g, 'COURT ' + (S.level + 1), { rightTop: S.mpGame ? 92 : S.coach ? 50 : 34 });
     if (S.mpGame) drawOpponentHUD();
     else drawPlace();
     drawRush(g);

@@ -1,6 +1,6 @@
 // Draws a Game into the projected court, plus the in-play HUD.
 
-import { W, ctx, PAL, rect, disc, ring, rrect, text, textW, serif, serifW, icon } from './gfx.js';
+import { W, H, ctx, PAL, rect, disc, ring, rrect, text, textW, serif, serifW, icon } from './gfx.js';
 import { proj, drawBlock, drawBall, drawPaddle, drawShadow, MAT } from './scene.js';
 import { WW, WH, TOOL_TIME, START_LIVES, comboMult } from './game.js';
 
@@ -128,10 +128,24 @@ function frame(x, y, w, h) {
 // court-cleared note and the "you beat" note sit a row lower so they clear
 // the court name and the combo line.
 export const hudRows = () => (W < 300 ? { tag: 46, note: 64, toast: 66 } : { tag: 38, note: 56, toast: 58 });
+// Where the live leaderboard place sits: under the score on wide screens, else top right.
+export const placeAt = (w) => (W >= 400 && W / H >= 1.3 ? { x: 5, y: 58 } : { x: W - w - 5, y: hudRows().tag });
 
-export function drawHUD(g, levelLabel) {
+// Wide screens in play: the court fills the middle, so the HUD moves into the
+// side space (same boxes, new places): court, lives and score on the left;
+// combo and tools on the right, under the pause button.
+export const hudSide = () => W >= 400 && W / H >= 1.3;
+
+export function drawHUD(g, levelLabel, o = {}) {
+  const side = hudSide();
   // Centred, unless the court label on the left would touch it.
-  const x = Math.round(Math.max(W / 2 - 54, 5 + textW(levelLabel, 1, 2) + 12 + 6));
+  const x = side ? 5 : Math.round(Math.max(W / 2 - 54, 5 + textW(levelLabel, 1, 2) + 12 + 6));
+  const y0 = side ? 27 : 5;
+  if (side) {
+    // Shift everything in the lives box down under the court label.
+    ctx.save();
+    ctx.translate(0, y0 - 5);
+  }
   frame(x, 5, 108, 24);
   text('LIVES', x + 9, 8, PAL.white, { sp: 2 });
   for (let i = 0; i < START_LIVES; i++) {
@@ -146,23 +160,27 @@ export function drawHUD(g, levelLabel) {
   rect(x + 52, 9, 1, 16, PAL.dim);
   const sc = String(g.score);
   serif(sc, x + 80 - serifW(sc, 16) / 2, 11, 16, PAL.white);
+  if (side) ctx.restore();
 
   const lw = textW(levelLabel, 1, 2) + 12;
   frame(5, 6, lw, 15);
   text(levelLabel, 11, 10, PAL.white, { sp: 2 });
+  const rightTop = o.rightTop ?? 34; // below the pause button (and a match's opponent box)
   if (g.combo >= 2 && g.state === 'play') {
-    text('COMBO X' + comboMult(g.combo), W / 2, 34, PAL.yellowHi, { align: 'center', shadow: PAL.ink });
+    if (side) text('COMBO X' + comboMult(g.combo), W - 6, rightTop, PAL.yellowHi, { align: 'right', shadow: PAL.ink });
+    else text('COMBO X' + comboMult(g.combo), W / 2, 34, PAL.yellowHi, { align: 'center', shadow: PAL.ink });
   }
 
-  // Active tools with their remaining time.
-  let ty = 27;
+  // Active tools with their remaining time: down the left edge, or the right on wide screens.
+  let ty = side ? rightTop + 12 : 27;
+  const bx = side ? W - 22 : 5;
   const badge = (id, frac) => {
-    disc(13, ty + 7, 8, PAL.ink);
-    disc(13, ty + 7, 7, PAL.panel);
-    icon(id, 8, ty + 2, PAL.yellow);
+    disc(bx + 8, ty + 7, 8, PAL.ink);
+    disc(bx + 8, ty + 7, 7, PAL.panel);
+    icon(id, bx + 3, ty + 2, PAL.yellow);
     if (frac != null) {
-      rect(5, ty + 17, 17, 3, PAL.ink);
-      rect(6, ty + 18, Math.ceil(15 * frac), 1, PAL.yellow);
+      rect(bx, ty + 17, 17, 3, PAL.ink);
+      rect(bx + 1, ty + 18, Math.ceil(15 * frac), 1, PAL.yellow);
     }
     ty += 23;
   };

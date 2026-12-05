@@ -210,7 +210,7 @@ function onGameEvent(type, arg, info) {
   const live = S.run && !S.run.over && !S.mpGame;
   if (live && (type === 'lost' || type === 'over')) track('life_lost', { court: S.level + 1, lives_left: S.game.lives, run_score: S.game.score, mode: S.mpGame ? 'multiplayer' : 'solo', ...lossDetails(S.game) });
   if (live && type === 'power') track('powerup_used', { powerup: arg, court: S.level + 1 });
-  if (S.coach) coachEvent(type);
+  if (S.coach) coachEvent(type, arg);
   if (type === 'win' || type === 'over') finish(type === 'win');
 }
 
@@ -356,7 +356,7 @@ function endCoach() {
   }
 }
 
-function coachEvent(type) {
+function coachEvent(type, arg) {
   const c = S.coach;
   const to = (step) => {
     c.step = step;
@@ -371,7 +371,10 @@ function coachEvent(type) {
   else if (type === 'drop' && !c.toolSeen) {
     c.toolSeen = true;
     to('tool');
-  } else if (type === 'power' && c.step === 'tool') to('caught');
+  } else if (type === 'power' && c.step === 'tool') {
+    c.tool = arg;
+    to('caught');
+  }
   else if (type === 'lost') to('lost');
 }
 
@@ -382,7 +385,7 @@ function coachText() {
     serve: 'NOW ' + serve,
     break: 'KEEP THE BALL UP. CLEAR EVERY BLOCK.',
     tool: 'A TOOL IS FALLING. CATCH IT!',
-    caught: 'WIDER PADDLE FOR A WHILE',
+    caught: S.coach.tool === 'expand' || !S.coach.tool ? 'WIDER PADDLE FOR A WHILE' : (TOOLS.find((t) => t.id === S.coach.tool) || { name: 'TOOL' }).name + ' CAUGHT!',
     smash: S.touch ? 'TAP JUST AS THE BALL REACHES YOU' : 'PRESS SPACE JUST AS THE BALL REACHES YOU',
     blasted: 'POWER SHOT! IT BLASTS THE BRICKS',
     lost: 'BALL LOST. ' + serve,
@@ -814,7 +817,8 @@ function update(dt) {
     // The Power Shot lesson: a few seconds, then on with the rally either way.
     if ((c.step === 'smash' && c.t > 8) || (c.step === 'blasted' && c.t > 2.2)) {
       c.smashed = true;
-      c.step = c.toolPending && !c.toolSeen ? 'tool' : 'break';
+      // The tool hint only if that tool is still falling; otherwise the next one gets it.
+      c.step = c.toolPending && !c.toolSeen && g.drops.length ? 'tool' : 'break';
       if (c.step === 'tool') c.toolSeen = true;
       c.t = 0;
     }

@@ -279,6 +279,7 @@ async () => {
 
   // Combo: break ten one-hit bricks in a row without touching the paddle.
   g = fresh(0); g.launch(); g.dropRate = 0; g.sinceDrop = -99;
+  g.ace = null; // the ACE bonus (first serve, 3 bricks) is its own rule, not brick points
   const seq = [];
   for (let n = 1; n <= 10; n++) { blk = lowest(g, ['T', 'L']); const got = shoot(g, blk); seq.push([n, blk.type, got]); out.measured.combo.push(got / BLOCKS[blk.type].pts); }
   const round5 = (v) => Math.round(v / 5) * 5;
@@ -411,7 +412,7 @@ def desktop(browser, url):
     d.screen("title", 1.4)
     d.shot("02-title")
     ids = d.ev("__court.ui.regions.map(r=>r.id).join()")
-    check("landing screen: the two cards (The Rally, Multiplayer), then Courts, Scores and Sound", ids == "play,multiplayer,courts,scores,sound", ids)
+    check("landing screen: the two cards (The Rally, Multiplayer), then Courts, Locker, Scores, Sound and How to Play", ids == "play,multiplayer,courts,locker,scores,sound,howto", ids)
     # The row under the cards opens what it says.
     d.click("scores")
     d.screen("scores", 0.6)
@@ -820,6 +821,7 @@ def rules_menu(d, where, tap=False):
         # The pause menu opens the animated demos; ALL RULES leads to the tabs.
         d.wait("__court.S.overlay==='howto' && __court.S.overlayT>=1")
         pages = []
+        d.wait("__court.ui.regions.some(r=>r.id==='next')")
         for i in range(8):
             time.sleep(0.4)
             pages.append(d.ev("__court.S.howto.page"))
@@ -828,8 +830,10 @@ def rules_menu(d, where, tap=False):
         check(f"{where}: How to Play plays all 8 demo pages", pages == list(range(8)), pages)
         d.wait("__court.S.overlayT<=0")
         press("rules")
-        d.wait("__court.S.overlay==='howto' && __court.S.overlayT>=1")
+        d.wait("__court.S.overlay==='howto' && __court.S.overlayT>=1 && __court.ui.regions.some(r=>r.id==='allrules')")
+        time.sleep(0.2)
         press("allrules")
+        d.wait("__court.ui.regions.some(r=>r.id==='tab0')")
     d.wait("__court.S.overlay==='rules' && __court.S.overlayT>=1")
     ids = d.ev("__court.ui.regions.map(r=>r.id).join()")
     check(f"{where}: How to Play opens and blocks the screen behind it", ids == "tab0,tab1,tab2,tab3,tab4,done", ids)
@@ -1067,7 +1071,7 @@ def first_time(browser, url):
     pg.evaluate(BOT)
     d.ev("__court.S.timeScale=2; __bot.on=true")
     d.wait("__court.S.coach && __court.S.coach.step==='tool'", 60000)
-    check("new user: the first tool is Expand, with a hint", d.ev("__court.S.game.drops[0].type") == "expand")
+    check("new user: a falling tool gets a hint (Expand first, unless it fell during the Power Shot lesson)", d.ev("__court.S.game.drops.length > 0 && (__court.S.game.drops[0].type === 'expand' || __court.S.coach.smashed)"), d.ev("__court.S.game.drops.map(x=>x.type)"))
     d.shot("ftue-3-tool")
     check("new user: still not marked onboarded mid-rally", d.ev("__court.save.data.onboarded") is False)
     d.wait("(__court.S.level===1||__court.S.screen==='name') && !__court.S.leaving && __court.S.t>1", 300000)
@@ -1095,6 +1099,9 @@ def first_time(browser, url):
     d.tap("play")
     d.screen("intro", 0.3)
     d.pg.touchscreen.tap(195, 400)
+    d.wait("__court.S.overlay==='howto' && __court.S.overlayT>=1", 15000)
+    check("new user on touch: How to Play speaks touch", d.ev("__court.S.touch") is True)
+    d.tap("skiphow")
     d.screen("play", 0.4, 20000)
     check("new user on touch: hint uses touch wording", d.ev("__court.S.coach.step") == "move" and d.ev("__court.S.touch") is True)
     d.shot("ftue-4-mobile")
